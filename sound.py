@@ -13,10 +13,11 @@ from pathlib import Path
 
 import numpy as np
 
+import config as C
+
 AUDIO = Path(__file__).parent / "static" / "audio"
 RATE = 44100
 GAIN = 1.5              # louder than the files, as the phone page plays them; peaks are rounded off, not clipped
-SLAP_AT = 0.265         # seconds: the arm takes 385 ms to arrive and the smack sits 120 ms into the slap sound
 SLAP_EVERY = 0.77       # each further slap follows this much later (there and back on the Pico)
 
 _clips, _mixes = {}, {}
@@ -51,7 +52,9 @@ def mix(line, slaps):
     if key not in _mixes:
         voice = _clips.get(line, np.zeros(0, np.float32))
         slap = _clips["slap"]
-        starts = [int((SLAP_AT + i * SLAP_EVERY) * RATE) for i in range(min(slaps, 5))]
+        # the smack itself sits 120 ms into the slap sound, and the laptop takes a moment to start playing, so by
+        # default the slap sound starts at the very beginning of the clip (see SLAP_SOUND_AT in config.py)
+        starts = [int((max(0.0, C.SLAP_SOUND_AT) + i * SLAP_EVERY) * RATE) for i in range(min(slaps, 5))]
         out = np.zeros(max([len(voice)] + [s + len(slap) for s in starts]) + RATE // 10, np.float32)
         out[:len(voice)] += voice
         for s in starts:

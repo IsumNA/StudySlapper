@@ -38,6 +38,11 @@ IMU_WINDOW = 50         # samples (1 s at 50 Hz)
 LAPTOP_AUDIO = True   # True: the laptop's speakers say auntie's lines and the slap sound, and the phone stays silent.
                       # False: the phone on the helmet plays them (as it used to)
 
+# Lining the slap sound up with the real slap. The sound and the servo are both started the instant auntie decides.
+SLAP_SOUND_AT = 0.0   # seconds into the clip that the slap sound starts. 0 = straight away (the earliest possible).
+                      # Sound still late? raise SLAP_SERVO_DELAY. Sound early? raise this (0.1 = a tenth of a second later)
+SLAP_SERVO_DELAY = 0.0  # hold the servo back this long after the sound starts, for when the sound can't come any earlier
+
 # --- slaps per event ---
 SLAPS = {"look_away": 1, "stop_writing": 1, "asleep": 2}
 

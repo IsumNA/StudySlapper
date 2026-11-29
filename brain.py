@@ -50,6 +50,14 @@ def treat(n, why="treat"):
     S["log"] = ([{"t": time.strftime("%H:%M:%S"), "event": why, "said": None, "slaps": 0, "treats": n}] + S["log"])[:8]
 
 
+def swing(n):
+    """Tell the servo to slap, optionally a moment after the sound has started (SLAP_SERVO_DELAY)."""
+    if C.SLAP_SERVO_DELAY > 0:
+        asyncio.get_running_loop().call_later(C.SLAP_SERVO_DELAY, hand.slap, n)
+    else:
+        hand.slap(n)
+
+
 async def fire(name, slaps=0):
     """The one place an event leaves the hub: phone shows the mood/line, servo slaps, dispenser drops a sweet."""
     now = time.time()
@@ -67,11 +75,11 @@ async def fire(name, slaps=0):
         S["motor_until"] = now + slaps * 0.77 + 1.0 if slaps else 0.0   # real swing is 0.77 s per slap (2 x SWING_MS on the Pico); +1 s so you can see it
         S["log"] = ([{"t": time.strftime("%H:%M:%S"), "event": name, "said": S["said"], "slaps": slaps}] + S["log"])[:8]
     print(f"[brain] {name}" + (f'  MUM: "{TEXT[line]}"' if line else "") + (f"  MOTOR: slap x{slaps}" if slaps else "") + (f"  DISPENSER: treat x{treats}" if treats else ""))
-    if slaps:
-        hand.slap(slaps)
     quiet = C.LAPTOP_AUDIO and sound.ready      # the laptop says it; the phone only shows her face
     if quiet:
-        sound.play(line, slaps)
+        sound.play(line, slaps)                 # sound first: it takes the laptop a moment to start playing
+    if slaps:
+        swing(slaps)
     # otherwise the phone plays the line and one slap sound per swing. sim = no Pico plugged in
     await send_all(phones, {"event": line or name, "slaps": slaps, "sim": not hand.connected, "quiet": quiet})
 
@@ -166,11 +174,11 @@ async def api(request):
         logic.__init__()
     elif what == "slap":
         n = int(q.get("n", 1))
-        hand.slap(n)
         S["slaps"], S["motor_until"] = n, time.time() + n * 0.77 + 1.0
         quiet = C.LAPTOP_AUDIO and sound.ready
         if quiet:
             sound.play(None, n)
+        swing(n)
         await send_all(phones, {"slaps": n, "sim": not hand.connected, "quiet": quiet})
     elif what == "treat":
         treat(int(q.get("n", 1)), "test treat")
