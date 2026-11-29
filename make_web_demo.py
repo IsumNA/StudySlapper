@@ -11,7 +11,7 @@ for sub in ("m", "audio"):
     (OUT / sub).mkdir(parents=True, exist_ok=True)
 for f in list((SRC / "m").glob("*.mp4")) + [SRC / "m" / "neutral.jpg", SRC / "m" / "match.json", SRC / "m" / "face.json"]:
     shutil.copy2(f, OUT / "m" / f.name)
-for f in (SRC / "audio").glob("*.mp3"):
+for f in list((SRC / "audio").glob("*.mp3")) + [SRC / "audio" / "awake.mp4"]:
     shutil.copy2(f, OUT / "audio" / f.name)
 
 page = (SRC / "index.html").read_text(encoding="utf-8")
@@ -25,13 +25,13 @@ def swap(old, new):
 
 # no laptop to connect to, and no buttons on screen: each tap on mum sets off her next reaction, in turn.
 # Never show the red "link down" dot.
-swap("  connect();\n  try { await navigator.wakeLock", """  const acts = [["look_away", 1], ["stop_writing", 1], ["asleep", 2], ["lock_in", 1], ["writing", 0], ["look_away", 1], ["ok", 0]];
+swap("  connect();\n  wakeLock();", """  const acts = [["look_away", 1], ["stop_writing", 1], ["asleep", 2], ["lock_in", 1], ["writing", 0], ["look_away", 1], ["ok", 0]];
   let act = 0;
   setTimeout(() => document.addEventListener("click", () => {
     const [name, slaps] = acts[act++ % acts.length];
     trigger(name); if (slaps) slapSound(slaps);
   }), 0);
-  try { await navigator.wakeLock""")
+  wakeLock();""")
 swap("  #status.ok { display: none; }", "  #status, #status.ok { display: none; }")
 swap("<small>turn the phone's volume up and silent mode off<br>long-press anywhere later for test buttons</small>",
      "<small>StudySlapper demo. Turn your sound on.<br>The real one watches you through a webcam and a sensor on your writing hand; "

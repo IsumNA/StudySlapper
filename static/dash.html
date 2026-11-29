@@ -125,8 +125,8 @@ function show(s) {
   $('log').textContent = s.log.map(l => `${l.t}  ${l.event}  ${l.said ? '"' + l.said + '"' : ''}  ${l.slaps ? 'slap ×' + l.slaps : ''}${l.treats ? 'treat ×' + l.treats : ''}`).join('\n');
   const e = s.eyes, h = s.hand;
   const snd = s.phone_sound || [], bad = snd.filter(x => x !== 'running' && x !== 'plain player');
-  $('conn').style.color = bad.length ? '#ff6b5e' : '';
-  $('conn').textContent = `phones: ${s.phones}${bad.length ? ' — SOUND ' + bad.join('/').toUpperCase() + ': tap the phone screen' : snd.length ? ' (sound ok)' : ''} · camera: ${!e.running ? 'off' : e.stalled ? 'FROZEN (ignoring it)' : e.fps + ' fps'} · Pico: ${!h.connected ? 'not found' : h.firmware ? 'connected (' + h.link + ')' : 'connected, program not answering'}` +
+  $('conn').style.color = bad.length || (s.phone_wake || []).includes('none') ? '#ff6b5e' : '';
+  $('conn').textContent = `phones: ${s.phones}${bad.length ? ' — SOUND ' + bad.join('/').toUpperCase() + ': tap the phone screen' : snd.length ? ' (sound ok)' : ''}${(s.phone_wake || []).length ? ((s.phone_wake || []).includes('none') ? ' — SCREEN MAY SLEEP: set its auto-lock to Never' : ' (screen kept on)') : ''} · camera: ${!e.running ? 'off' : e.stalled ? 'FROZEN (ignoring it)' : e.fps + ' fps'} · Pico: ${!h.connected ? 'not found' : h.firmware ? 'connected (' + h.link + ')' : 'connected, program not answering'}` +
     (e.sim || h.sim !== null ? ' · FAKE SENSORS ON' : '');
   $('eyeraw').textContent = e.calibrating ? 'calibrating… keep looking at the lecture' :
     !e.d ? 'waiting for a face to calibrate on…' :

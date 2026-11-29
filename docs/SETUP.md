@@ -88,6 +88,7 @@ Treat rules (`TREAT_*` in `config.py`): blinks and glances under 1 s don't touch
 - Looking up over the laptop not caught: lower `LOOK_UP` (11 → 9). Caught while you watch: raise it. The dashboard shows the live "looking up" number.
 - Looking sideways not caught: lower `LOOK_AWAY` (13 → 11), or raise `EYE_DEG` so small eye glances count for more. The dashboard shows the live "looking sideways" number.
 - Looking down not caught: lower `PITCH_DOWN` (12°). Caught too easily: raise it.
+- Phone screen goes dark: the page keeps the screen on by itself and the dashboard's status line says `(screen kept on)` when that is working. If it says `SCREEN MAY SLEEP`, set the phone's auto-lock / screen timeout to Never for the demo, and keep it off low power mode (which overrides everything).
 - No sound on the phone: volume up, silent mode off, reload and tap again. The dashboard's status line says `SOUND ... tap the phone screen` when the phone has gone quiet on its own; one tap anywhere on mum fixes it.
 - Writing not detected: check the XIAO's blue LED is on (laptop connected), recalibrate hand, or lower `WRITE_THRESHOLD`; strap the sensor tight to the back of the hand.
 - Servo twitches or the Pico resets on a slap: servo is pulling too much from USB — add a capacitor (470 µF+) across servo 5V/GND, or power the servo separately with shared ground.

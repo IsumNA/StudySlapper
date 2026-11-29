@@ -183,8 +183,32 @@ let ctx = null, out = null, voiceNode = null, voiceEl = null, voiceT0 = 0, voice
 let blocked = false;     // the last line could not be played at all (the phone wants a tap)
 let link = null;         // the connection to the laptop
 // tell the laptop whether this phone can make sound, so the dashboard can warn before the demo instead of after
+// ---------- keep the phone's screen on ----------
+// Two ways at once. The proper one (a "wake lock") only exists on secure pages, and the laptop serves this page over
+// plain http, so most phones refuse it here. The fallback is what phones respect everywhere: a video with a sound
+// track that is playing. So a tiny black clip with a silent sound track loops in a corner for as long as mum is up.
+let wake = "none", awakeVid = null;
+function awakeVideo() {                                  // must first be called inside the start tap
+  if (!awakeVid) {
+    awakeVid = document.createElement("video");
+    awakeVid.src = "audio/awake.mp4"; awakeVid.loop = true; awakeVid.playsInline = true;
+    awakeVid.setAttribute("playsinline", ""); awakeVid.disablePictureInPicture = true;
+    awakeVid.style.cssText = "position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+    document.body.appendChild(awakeVid);
+  }
+  if (awakeVid.paused) awakeVid.play().then(() => { if (wake === "none") { wake = "video"; tell(); } }).catch(() => {});
+}
+async function wakeLock() {
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    wake = "lock";
+    lock.addEventListener("release", () => { wake = awakeVid && !awakeVid.paused ? "video" : "none"; tell(); });
+  } catch {}
+  tell();
+}
+
 function tell() {
-  try { if (link?.readyState === 1) link.send(JSON.stringify({ audio: ctx ? ctx.state : "plain player", blocked })); } catch {}
+  try { if (link?.readyState === 1) link.send(JSON.stringify({ audio: ctx ? ctx.state : "plain player", blocked, wake })); } catch {}
 }
 const buffers = {}, raw = {}, els = {};
 function playVoice(name) {
@@ -378,12 +402,13 @@ document.getElementById("start").addEventListener("click", async () => {
   for (const [n, v] of Object.entries(vids)) if (n !== "neutral") v.play().then(() => { if (shown !== n && wanted !== n) { v.pause(); v.currentTime = 0; } }).catch(() => {});
   showFace("neutral");
   document.getElementById("start").remove();
+  awakeVideo();
   connect();
-  try { await navigator.wakeLock?.request("screen"); } catch {}
+  wakeLock();
   try { await document.documentElement.requestFullscreen?.(); } catch {}
 });
 // the sound engine can get suspended behind our back: keep nudging it awake, and keep the laptop informed
-setInterval(() => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); tell(); }, 2000);
+setInterval(() => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); if (awakeVid) awakeVideo(); tell(); }, 2000);
 // any touch on mum re-unlocks sound, if the phone has decided it wants a real tap again
 for (const type of ["touchend", "click"]) document.addEventListener(type, () => {
   if (!ctx) return;
@@ -393,7 +418,7 @@ for (const type of ["touchend", "click"]) document.addEventListener(type, () => 
 });
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible") return;
-  try { await navigator.wakeLock?.request("screen"); } catch {}
+  if (awakeVid) { awakeVideo(); wakeLock(); }
   ctx?.resume().catch(() => {});
   vids[shown]?.play().catch(() => {});
 });

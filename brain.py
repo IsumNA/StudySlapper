@@ -79,7 +79,8 @@ def status():
             "last_event": S["last_event"], "said": S["said"], "slaps": S["slaps"],
             "said_ago": round(now - S["last_time"], 1), "motor_on": now < S["motor_until"], "treats": S["treats"], "treat_on": now < S["treat_until"],
             "treat": {"given": logic.treats, "streak": round(logic.streak, 1), "need": round(logic.need, 1), "wait": max(0.0, round(logic.treat_wait_until - now, 1))}, "log": S["log"], "phones": len(phones),
-            "phone_sound": ["BLOCKED" if p.get("blocked") else str(p.get("audio")) for p in phone_sound.values()], "eyes": eyes.status(), "hand": hand.status()}
+            "phone_sound": ["BLOCKED" if p.get("blocked") else str(p.get("audio")) for p in phone_sound.values()],
+            "phone_wake": [str(p.get("wake", "none")) for p in phone_sound.values()], "eyes": eyes.status(), "hand": hand.status()}
 
 
 TRACE = Path(__file__).parent / "debug_trace.csv"
