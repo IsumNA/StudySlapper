@@ -18,11 +18,17 @@ LOOK_UP = 8.0         # looking up over the screen: head tip plus where the eyes
 EYE_DEG_UP = 40.0     # ...counting eyes fully up (or down) as this many degrees
 PITCH_UP = 14.0       # head tipped up when the eyes can't be read (shut), degrees
 GAZE_AWAY = 0.12      # iris moved sideways inside the eye (fraction of eye width); reading across a screen is ~0.09
-LOOK_DOWN_DEG = 9.0   # looking down at the keyboard or desk: head tip plus the eyes dropping, added up, in degrees (lower = more sensitive)
-EYE_DEG_DOWN = 30.0   # ...counting eyes fully down as this many degrees...
-EYE_DOWN_MAX = 6.0    # ...but never more than this many: the head has to tip a little too. (Shut eyes also read as "eyes down",
-                      #    and with a level head that has to stay "asleep", not "looking down".)
-BLINK_CLOSED = 0.30   # eyelids count as lowered when the 0..1 eyelid-shut score rises this much (lower = more sensitive)
+LOOK_DOWN_DEG = 8.0   # looking down at the keyboard or desk: head tip + eyes dropping + eyelids lowering, added up, in degrees
+                      #    (lower = more sensitive). START on the overlay replaces this with a number learnt from your own look down.
+EYE_DEG_DOWN = 35.0   # ...counting eyes fully down as this many degrees...
+LID_DEG_DOWN = 25.0   # ...and eyelids fully lowered as this many (looking down lowers them part-way)...
+EYE_DOWN_MAX = 14.0   # ...but eyes and lids together never count for more than this
+PITCH_FLOOR = 5.0     # a head reading tipped *up* can't cancel more than this much of it. (With the helmet on, tipping the
+                      #    head down sometimes reads as tipping up, because the phone hides the forehead.)
+NOD_DEG = 6.0         # eyelids shut with the head tipped at least this far down = looking down, not asleep
+BLINK_CLOSED = 0.40   # eyes count as shut when the 0..1 eyelid-shut score rises this much (lower = more sensitive). Looking
+                      #    down only lowers it by 0.15 to 0.35, which is why this isn't lower
+BLINK_LOWERED = 0.30  # (after the two Teach buttons: eyelids lowered this much are compared with your examples)
 # Lowered eyelids mean asleep OR looking down at the desk, and the two look alike to a webcam. Until you press the two
 # "Teach" buttons on the dashboard, the head decides: head level = asleep, head tipped down = looking down.
 FLAG_WINDOW = 0.8     # each flag is a vote over the last this-many seconds of frames...

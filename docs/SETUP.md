@@ -51,7 +51,7 @@ python brain.py
 ```
 - Dashboard: http://localhost:8080/dash
 - Phone: open the printed URL, tap once. Laptop on the phone's hotspot if venue Wi-Fi blocks it.
-- For the demo: `python brain.py --overlay` starts paused and puts a small START / STOP button on top of everything, including a full-screen lecture. Press START while looking at the lecture: it learns that pose for 2 s, then goes live. Drag it by its status line; right-click closes it.
+- For the demo: `python brain.py --overlay` starts paused and puts a small START / STOP button on top of everything, including a full-screen lecture. Press START: for three seconds look at the dot in the middle of the screen, then at your keyboard when the arrow appears. It learns both and goes live. Drag it by its status line; right-click closes it.
 - Test one part at a time: `--no-cam`, `--no-pico`, `--no-bluetooth`, `--cam 1`, `--port COM5` (Windows) or `--port /dev/cu.usbmodemXXXX` (Mac)
 
 ## Test the eye tracking before the hardware exists
@@ -87,7 +87,7 @@ Treat rules (`TREAT_*` in `config.py`): blinks and glances under 1 s don't touch
 - Something misbehaved and you want to know why: `debug_trace.csv` holds the last 10 minutes of what the sensors saw (5 rows a second, with every event).
 - Looking up over the laptop not caught: lower `LOOK_UP` (8 → 6). Caught while you watch: raise it. The dashboard shows the live "looking up" number.
 - Looking sideways not caught: lower `LOOK_AWAY` (11 → 9). One side weaker than the other: `EYE_RIGHT_BOOST` (above 1 strengthens right, below 1 strengthens left), or raise `EYE_DEG` so small eye glances count for more. The dashboard shows the live "looking sideways" number.
-- Looking down at the keyboard or desk not caught: lower `LOOK_DOWN_DEG` (9 → 7). Caught while you read the bottom of the screen: raise it. The dashboard shows the live "looking down" number.
+- Looking down at the keyboard or desk not caught: press START on the overlay again and really look at your keyboard when the arrow shows (it learns the trigger from that look), or lower `LOOK_DOWN_DEG` (8 → 6). Caught while you read the bottom of the screen: raise it. The dashboard shows the live "looking down" number.
 - Phone screen goes dark: the page keeps the screen on by itself and the dashboard's status line says `(screen kept on)` when that is working. If it says `SCREEN MAY SLEEP`, set the phone's auto-lock / screen timeout to Never for the demo, and keep it off low power mode (which overrides everything).
 - Sound comes from the laptop's speakers by default (`LAPTOP_AUDIO = True` in `config.py`): auntie's lines and the slap sound play there and the phone stays silent. Turn the laptop's volume up. Set it to `False` to have the phone play them instead.
 - No sound on the phone (only when `LAPTOP_AUDIO = False`): volume up, silent mode off, reload and tap again. The dashboard's status line says `SOUND ... tap the phone screen` when the phone has gone quiet on its own; one tap anywhere on mum fixes it.

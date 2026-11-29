@@ -182,8 +182,10 @@ async def api(request):
         await send_all(phones, {"slaps": n, "sim": not hand.connected, "quiet": quiet})
     elif what == "treat":
         treat(int(q.get("n", 1)), "test treat")
-    elif what == "cal_eyes":
-        eyes.calibrate()
+    elif what == "cal_eyes":                    # ?seconds=1&retries=0 for a fixed-length calibration (the overlay's START)
+        eyes.calibrate(float(q.get("seconds", 1.5)), retries=int(q.get("retries", 2)))
+    elif what == "cal_down":                    # look at your keyboard: learns how far down that reads
+        eyes.learn_down(float(q.get("wait", 0.8)), float(q.get("seconds", 1.5)))
     elif what == "teach_eyes":                  # ?kind=closed / ?kind=down / ?forget=1
         if "forget" in q:
             eyes.forget()

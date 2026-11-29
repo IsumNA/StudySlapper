@@ -61,17 +61,24 @@ def nearer_closed(d, taught):
     return dist("closed") < dist("down")
 
 
-def classify(f, base, taught=None):
+def down_score(d):
+    """How far down she is looking, in degrees: head tip + eyes dropping + eyelids lowering (d = changes from the
+    calibrated pose). A glance at the keyboard is mostly eyes and lids with only a degree or two of head, so the head
+    angle alone misses it - and with the helmet on the head angle is the least trustworthy of the three."""
+    eyes = C.EYE_DEG_DOWN * max(0.0, d["look_down"]) + C.LID_DEG_DOWN * max(0.0, d["blink"])
+    return max(d["pitch"], -C.PITCH_FLOOR) + min(C.EYE_DOWN_MAX, eyes)
+
+
+def classify(f, base, taught=None, down_at=None):
     d = {k: f[k] - base[k] for k in f}
-    lids = d["blink"] > C.BLINK_CLOSED                    # eyelids lowered: asleep, or just looking down at the desk
-    # looking down = head tip + eyes dropping, the same adding-up as sideways and up. A glance at the keyboard is
-    # mostly eyes and only a few degrees of head, which a head-angle threshold alone was slow to notice.
-    head_down = d["pitch"] + min(C.EYE_DOWN_MAX, C.EYE_DEG_DOWN * max(0.0, d["look_down"])) > C.LOOK_DOWN_DEG
+    looking_down = down_score(d) > (down_at or C.LOOK_DOWN_DEG)
     if taught and "closed" in taught and "down" in taught:
+        lids = d["blink"] > C.BLINK_LOWERED               # eyelids lowered: asleep, or just looking down at the desk
         closed = lids and nearer_closed(d, taught)        # you showed it both: go by which one this looks like
+        down = (looking_down or lids) and not closed
     else:
-        closed = lids and not head_down                   # not taught: head level = asleep, head tipped = looking down
-    down = head_down or (lids and not closed)
+        closed = d["blink"] > C.BLINK_CLOSED and d["pitch"] < C.NOD_DEG     # shut, head level = asleep
+        down = looking_down and not closed
     if closed or down:                   # eyes can't be read: go by the head alone
         side = abs(d["yaw"]) > C.YAW_AWAY
     else:
@@ -108,8 +115,10 @@ class Eyes:
         self.jpeg = None
         self.fps = 0.0
         self._cal = None                 # (end_time, samples)
-        self._cal_tries, self._cal_best = 0, None        # retries of a shaky calibration, and the steadiest attempt so far
+        self._cal_tries, self._cal_best, self._cal_retries = 0, None, 2      # retries of a shaky calibration, and the steadiest attempt so far
         self._teach = None               # (kind, start_time, end_time, samples): learning 'closed' or 'down'
+        self._down_cal = None            # (start_time, end_time, scores): learning how far down the keyboard is
+        self.down_at = None              # this wearer's own "looking down" trigger, in degrees (None = the standard one)
         self.taught = {}                 # {"closed": {...}, "down": {...}} your own examples, kept in calib.json
         try:
             self.taught = json.loads(CALIB.read_text()).get("eyes_taught", {})
@@ -120,16 +129,37 @@ class Eyes:
         if enabled:
             threading.Thread(target=self._run, daemon=True).start()
 
-    def calibrate(self, seconds=1.5, again=False):
-        """Look at the lecture normally for `seconds`; that pose becomes 'on screen'."""
+    def calibrate(self, seconds=1.5, again=False, retries=2):
+        """Look at the lecture normally for `seconds`; that pose becomes 'on screen'.
+        retries = how many times it may measure again if you were moving (0 = take the first look, for a fixed-length start)."""
         if not again:
-            self._cal_tries, self._cal_best = 0, None
+            self._cal_tries, self._cal_best, self._cal_retries = 0, None, retries
+            self.down_at = None          # a new pose: the learnt "looking down" number belonged to the old one
         self._cal = (time.time() + seconds, [])
 
     def teach(self, kind, wait=1.0, seconds=2.5):
         """kind = 'closed' or 'down'. Press, do it, hold it: the readings from `wait` to `wait + seconds` are kept."""
         now = time.time()
         self._teach = (kind, now + wait, now + wait + seconds, [])
+
+    def learn_down(self, wait=0.8, seconds=1.5):
+        """Look down at your keyboard: how far down that reads becomes your own "looking down" trigger."""
+        now = time.time()
+        self._down_cal = (now + wait, now + wait + seconds, [])
+
+    def _finish_down(self):
+        _, _, s = self._down_cal
+        self._down_cal = None
+        if len(s) < 5:
+            print("[eyes] could not learn your look down: no face seen. Using the standard setting")
+            return
+        typical = sorted(s)[len(s) // 2]
+        if typical < 6:                  # that wasn't a look down (or the camera can't see one): keep the standard number
+            print(f"[eyes] that look down only read {typical:.0f} degrees; using the standard setting ({C.LOOK_DOWN_DEG:.0f})")
+            self.down_at = None
+            return
+        self.down_at = max(5.0, min(11.0, 0.55 * typical))       # a bit over half way there counts
+        print(f"[eyes] your look down reads {typical:.0f} degrees: anything past {self.down_at:.1f} now counts as looking down")
 
     def forget(self):
         self.taught = {}
@@ -151,7 +181,7 @@ class Eyes:
         print(f"[eyes] learnt '{kind}'", {k: round(v, 2) for k, v in self.taught[kind].items()})
 
     def inputs(self):
-        if self._teach and self.sim is None:     # showing it an example: nothing you do right now counts
+        if (self._teach or self._down_cal) and self.sim is None:     # showing it an example: nothing you do right now counts
             return {"face": True, "closed": False, "down": False, "away": False, "live": False}
         if self.sim is not None:
             return {"face": True, "closed": False, "down": False, "away": False, **self.sim}
@@ -183,10 +213,10 @@ class Eyes:
         if self._cal_best is None or shaky < self._cal_best[0]:
             self._cal_best = (shaky, base)
         bad = spread("yaw") > 12 or spread("pitch") > 14 or spread("side") > 0.45 or base["blink"] > 0.6 or abs(base["yaw"]) > 35
-        if bad and self._cal_tries < 2:
+        if bad and self._cal_tries < self._cal_retries:
             self._cal_tries += 1
             print("[eyes] that look wasn't steady (moving, or eyes shut); measuring once more - keep looking at the lecture")
-            self.calibrate(again=True)
+            self.calibrate(again=True)                   # (keeps the same number of retries)
             return
         base = self._cal_best[1]
         self._cal_tries, self._cal_best = 0, None
@@ -270,7 +300,12 @@ class Eyes:
                             self._teach[3].append({k: self.f[k] - self.base[k] for k in self.f})
                         elif now >= self._teach[2]:
                             self._finish_teach()
-                    seen = classify(self.f, self.base, self.taught)
+                    if self._down_cal:
+                        if self._down_cal[0] < now < self._down_cal[1]:
+                            self._down_cal[2].append(down_score({k: self.f[k] - self.base[k] for k in self.f}))
+                        elif now >= self._down_cal[1]:
+                            self._finish_down()
+                    seen = classify(self.f, self.base, self.taught, self.down_at)
                     for k, on in seen.items():
                         v = self._votes[k]
                         v.append((now, on))
@@ -279,7 +314,7 @@ class Eyes:
                         share = sum(o for _, o in v) / len(v)
                         self.flags[k] = share >= (C.FLAG_OFF if self.flags[k] else C.FLAG_ON)
                     self._lost_down = self.flags["down"]
-                    if not self._cal and not self._teach and not any(seen.values()) and not any(self.flags.values()):
+                    if not self._cal and not self._teach and not self._down_cal and not any(seen.values()) and not any(self.flags.values()):
                         a = min(now - self._adapt_t, 0.5) / C.ADAPT_SECONDS      # on screen: follow the current pose
                         for k, lim in C.ADAPT_MAX.items():
                             b = self.base[k] + a * (self.f[k] - self.base[k])
@@ -307,6 +342,7 @@ class Eyes:
     def status(self):
         return {"running": self.running, "stalled": self.stalled, "face": self.face, "fps": round(self.fps, 1), "sim": self.sim,
                 "calibrating": bool(self._cal), "calibrated": self.base is not None,
+                "learning_down": bool(self._down_cal), "down_at": self.down_at or C.LOOK_DOWN_DEG, "down_learnt": self.down_at is not None,
                 "teaching": self._teach[0] if self._teach else None, "taught": sorted(self.taught),
                 "f": {k: round(v, 2) for k, v in self.f.items()},
                 "base": {k: round(v, 2) for k, v in self.base.items()} if self.base else None,

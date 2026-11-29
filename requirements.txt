@@ -6,3 +6,4 @@ mediapipe
 pillow
 imageio-ffmpeg
 numpy
+sounddevice

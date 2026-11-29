@@ -4,7 +4,8 @@ full-screen lecture, so you never have to leave Panopto to switch the StudySlapp
     python brain.py --overlay        (starts the hub paused and opens this)
     python overlay.py                (or open it on its own, next to a hub that is already running)
 
-START: look at the lecture. It waits a moment, learns that pose as "watching" (2 s), then goes live.
+START: three seconds. A dot appears in the middle of the screen: look at it (that pose becomes "watching").
+       Then an arrow at the bottom sends you to your keyboard (that becomes "looking down"). Then it is live.
 STOP:  pauses everything. Drag the card to move it; right-click to close it.
 Mum's face on the card shows what she is doing: waiting, watching you, shouting (slap) or proud (sweet).
 """
@@ -22,8 +23,10 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 BASE = f"http://127.0.0.1:{PORT}/api/"
 FACES = Path(__file__).parent / "static" / "m"
-SETTLE = 2           # after pressing START: a 2-1 countdown to get your eyes off this button and onto the lecture
-CALIBRATE = 1.7      # then the hub measures your "watching" pose for 1.5 s (up to twice more if you were moving)
+SETTLE = 0.7         # START pressed: the dot appears, and your eyes get this long to reach it
+WATCH = 1.0          # ...then your "watching" pose is measured for this long
+DOWN_WAIT = 0.5      # ...then the arrow sends you to the keyboard: this long to get there
+DOWN_LOOK = 0.6      # ...and this long measuring your look down.   Total: 3 seconds, every time
 
 # ---------- the look ----------
 # A sticker: cream card, thick ink outline, hard offset shadow. The colours are mum's: the ink and lilac of her
@@ -102,8 +105,9 @@ def face(mood, size):
 
 LOOK = {  # state -> (mum's mood, accent, card colour, tag, headline, button)
     "off": ("neutral", JADE, CREAM, "PAUSED", "Auntie's on a break", "play"),
-    "starting": ("neutral", MARIGOLD, CREAM, "GET READY", "Eyes on the lecture", "wait"),
-    "learning": ("neutral", MARIGOLD, CREAM, "HOLD STILL", "Keep looking…", "wait"),
+    "starting": ("neutral", MARIGOLD, CREAM, "GET READY", "Look at the dot", "wait"),
+    "learning": ("neutral", MARIGOLD, CREAM, "HOLD STILL", "Look at the dot", "wait"),
+    "downcal": ("neutral", LILAC, CREAM, "ONE MORE", "Look at keyboard", "wait"),
     "on": ("suspicious", CHILLI, CREAM, "LIVE", "Auntie is watching", "stop"),
     "slap": ("shouting", CHILLI, CHILLI, "OUCH", "SLAP!", "stop"),
     "treat": ("proud", JADE, JADE, "LOCKED IN", "Have a sweet", "stop"),
@@ -209,6 +213,29 @@ def render(state, d, t, k=1.0):
     return im.resize((int(round(W * k)), int(round(H * k))), Image.LANCZOS)
 
 
+def render_dot(t, k=1.0, down=False):
+    """The calibration target: a marigold dot in the middle of the screen that says where to look. Then (down=True)
+    a lilac arrow at the bottom of the screen that sends your eyes to the keyboard."""
+    size, z = 150, 2 * k
+    px = lambda v: int(round(v * z))
+    im = Image.new("RGB", (px(size), px(size)), KEY)
+    g = ImageDraw.Draw(im, "RGBA")
+    c, r = size / 2, 30 + 4 * math.sin(t * 5)            # it breathes, so the eye is drawn to it
+    g.ellipse((px(c - r + 5), px(c - r + 6), px(c + r + 5), px(c + r + 6)), fill=INK)
+    g.ellipse((px(c - r), px(c - r), px(c + r), px(c + r)), fill=LILAC if down else MARIGOLD, outline=INK, width=px(3))
+    if down:                                             # a chunky arrow pointing down
+        g.polygon([(px(c - 14), px(c - 4)), (px(c + 14), px(c - 4)), (px(c), px(c + 15))], fill=INK)
+        g.rectangle((px(c - 5), px(c - 16), px(c + 5), px(c - 3)), fill=INK)
+    else:
+        g.ellipse((px(c - 7), px(c - 7), px(c + 7), px(c + 7)), fill=INK)
+    text = "KEYBOARD" if down else "LOOK HERE"
+    f = font(px(13), "label")
+    w = sum(g.textlength(ch, font=f) + px(1.5) for ch in text) - px(1.5)
+    g.rounded_rectangle((px(c) - w / 2 - px(9), px(118), px(c) + w / 2 + px(9), px(140)), radius=px(11), fill=INK)
+    spaced(g, (px(c) - w / 2, px(121)), text, f, CREAM, px(1.5))
+    return im.resize((int(round(size * k)), int(round(size * k))), Image.LANCZOS)
+
+
 class Overlay:
     def __init__(self):
         try:                                             # sharp on scaled (125% / 150%) Windows screens
@@ -219,6 +246,7 @@ class Overlay:
         self.state, self.busy = "nohub", False
         self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False, "count": 0, "cool": 0.0, "cool_s": 0}
         self._was_slapping, self._drawn, self._moved = False, None, False
+        self._dot_win = None
         r = self.root = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96.0)
         r.overrideredirect(True)                         # no title bar
@@ -244,11 +272,12 @@ class Overlay:
         self._show()
         self._keep_on_top()
 
-    def _no_focus(self):
+    def _no_focus(self, window=None):
         """Windows: clicking the card must not take the keyboard away from the lecture's browser window."""
         try:
             import ctypes
-            hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            window = window or self.root
+            hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
             style = ctypes.windll.user32.GetWindowLongW(hwnd, -20)
             ctypes.windll.user32.SetWindowLongW(hwnd, -20, style | 0x08000000 | 0x00000080)   # no-activate, tool window
         except Exception:
@@ -258,6 +287,33 @@ class Overlay:
         self.root.attributes("-topmost", True)           # a browser going full screen can push it under: put it back
         self.root.lift()
         self.root.after(1000, self._keep_on_top)
+
+    # the "look here" dot in the middle of the screen, shown while it learns your watching pose
+    def _dot(self, show, down=False):
+        if show and self._dot_win is None:
+            w = self._dot_win = tk.Toplevel(self.root)
+            key = "#%02x%02x%02x" % KEY
+            w.overrideredirect(True); w.attributes("-topmost", True); w.configure(bg=key)
+            try:
+                w.attributes("-transparentcolor", key)
+            except tk.TclError:
+                pass
+            side = int(round(150 * self.k))
+            self._dot_label = tk.Label(w, bd=0, bg=key)
+            self._dot_label.pack()
+            self._no_focus(w)
+        elif not show and self._dot_win is not None:
+            self._dot_win.destroy()
+            self._dot_win = self._dot_where = None
+        if self._dot_win is not None:
+            side = int(round(150 * self.k))
+            sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            where = f"{side}x{side}+{(sw - side) // 2}+{sh - side - int(10 * self.k) if down else (sh - side) // 2}"   # middle, or bottom edge
+            if where != getattr(self, "_dot_where", None):
+                self._dot_where = where
+                self._dot_win.geometry(where)
+            self._dot_img = ImageTk.PhotoImage(render_dot(time.time(), self.k, down))
+            self._dot_label.configure(image=self._dot_img)
 
     # a click on the round button toggles; a drag anywhere moves the card
     def _down(self, e):
@@ -312,24 +368,24 @@ class Overlay:
         threading.Thread(target=self._start, daemon=True).start()
 
     def _start(self):
+        """START: three seconds, always. Look at the dot (1.7 s), then at the keyboard (1.3 s), then it is live."""
         try:
-            for n in range(SETTLE, 0, -1):       # 3, 2, 1: time to look away from this button and at the lecture
-                self.d["count"] = n
-                time.sleep(1)
-            self.d["count"], self.state = 0, "learning"
-            api("cal_eyes")                      # the pose you hold now becomes "watching the lecture"
-            time.sleep(CALIBRATE)
-            for _ in range(20):                  # it measures again by itself if you were still moving: wait for it
-                s = api("status")
-                if s is None or not s["eyes"]["calibrating"] or not s["eyes"]["running"]:
-                    break
-                time.sleep(0.25)
+            self.d["count"] = 0
+            time.sleep(SETTLE)                   # the dot appears: time for your eyes to get to it
+            self.state = "learning"
+            api(f"cal_eyes?seconds={WATCH}&retries=0")   # the pose you hold now becomes "watching the lecture"
+            time.sleep(WATCH + 0.05)
+            # then one look down at the keyboard, so "looking down" is measured on you and not guessed
+            self.state = "downcal"
+            api(f"cal_down?wait={DOWN_WAIT}&seconds={DOWN_LOOK}")
+            time.sleep(DOWN_WAIT + DOWN_LOOK + 0.1)
             self.state = "on" if api("arm?on=1") else "nohub"
         finally:
             self.d["count"], self.busy = 0, False
 
     def _show(self):
-        moving = self.state in ("on", "starting", "learning")
+        self._dot(self.state in ("starting", "learning", "downcal"), down=self.state == "downcal")
+        moving = self.state in ("on", "starting", "learning", "downcal")
         what = (self.state, tuple(sorted(self.d.items())), int(time.time() * 4) if moving else 0)
         if what != self._drawn:
             self._drawn = what

@@ -92,8 +92,15 @@ assert c(pitch=-8, up=0.2)["away"] and c(pitch=-13)["away"]            # looking
 assert not c(pitch=-6)["away"] and not c(pitch=-12, look_down=0.25)["away"]   # a small tip, or leaning back with eyes still on the screen, is fine
 assert c(pitch=-5, look_down=-0.2)["away"] and c(pitch=-9)["away"]            # eyes lifting off a low screen + a small head tip = over the laptop
 assert c(pitch=6, look_down=0.15)["down"] and c(pitch=10)["down"]             # keyboard glance: a little head, a little eyes
-assert not c(pitch=5)["down"] and not c(pitch=2, look_down=0.3)["down"]       # reading the bottom of the screen is fine
-assert not c(look_down=0.3)["down"]                     # glancing at the keyboard with a level head is fine
+assert not c(pitch=5)["down"] and not c(pitch=2, look_down=0.1)["down"]       # reading the bottom of the screen is fine
+assert not c(look_down=0.15)["down"] and not c(blink=0.2)["down"]     # eyes drifting to the bottom of the screen, or a slow blink, is fine
+# readings recorded with the helmet on: a look at the keyboard is nearly all eyes and eyelids, the head barely moves
+assert c(pitch=1.7, look_down=0.17, blink=0.16)["down"] and c(pitch=2.4, look_down=0.06, blink=0.21)["down"]
+assert c(pitch=-1.7, look_down=0.16, blink=0.21) == dict(closed=False, down=True, away=False)     # ...and it isn't sleep
+assert c(pitch=-3.5, look_down=0.19, blink=0.50)["closed"]                                        # this is
+# a look down learnt from the wearer: more than half way to it counts, less doesn't
+cd = lambda at, **k: classify({**base, **{n: base[n] + v for n, v in k.items()}}, base, None, at)
+assert cd(6.0, pitch=3, look_down=0.1)["down"] and not cd(11.0, pitch=3, look_down=0.1)["down"]
 # lowered eyelids: head level = asleep, head tipped down = looking down at the desk
 assert c(blink=0.45, look_down=0.45) == dict(closed=True, down=False, away=False)
 assert c(blink=0.45, look_down=0.45, pitch=7) == dict(closed=False, down=True, away=False)
