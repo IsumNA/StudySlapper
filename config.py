@@ -34,6 +34,10 @@ WRITE_MAX = 250.0       # above this it's waving, not writing
 WRITE_HOLD = 1.5        # still counts as writing this long after the last pen stroke
 IMU_WINDOW = 50         # samples (1 s at 50 Hz)
 
+# --- where the sound comes from ---
+LAPTOP_AUDIO = True   # True: the laptop's speakers say auntie's lines and the slap sound, and the phone stays silent.
+                      # False: the phone on the helmet plays them (as it used to)
+
 # --- slaps per event ---
 SLAPS = {"look_away": 1, "stop_writing": 1, "asleep": 2}
 

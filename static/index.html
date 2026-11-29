@@ -307,6 +307,7 @@ function follow(v, id) {
 // ---------- mum's behaviour ----------
 // The phone only ever shows mum and plays her voice. The slap itself (real or simulated) lives on the dashboard.
 let backTimer = null, endTimer = null, startTimer = null, talking = false, pending = null;
+let quiet = false;       // the laptop is saying her lines: show the talking clip, make no sound
 const turn = {};
 
 function sayLine(name) {
@@ -320,7 +321,7 @@ function sayLine(name) {
     showFace(l.face);
     if (l.then) backTimer = setTimeout(() => showFace(l.then), l.after);
   };
-  const voice = playVoice(name), lag = audioLag();
+  const voice = quiet ? (buffers[name]?.duration || v.duration || 2) : playVoice(name), lag = quiet ? 0 : audioLag();
   // the sound takes `lag` to leave the speaker, so her lips start that much later (less the ~60 ms a clip needs
   // to get going), then follow() holds them on it
   startTimer = setTimeout(() => showFace(clip, ok => {
@@ -350,7 +351,8 @@ function connect() {
   link = ws;
   ws.onopen = () => { dot.classList.add("ok"); tell(); };
   ws.onclose = () => { dot.classList.remove("ok"); setTimeout(connect, 1000); };
-  ws.onmessage = m => { try { const d = JSON.parse(m.data); trigger(d.event); if (d.slaps) slapSound(d.slaps); } catch {} };
+  // quiet = the laptop is playing the sound itself, so this phone only shows her face
+  ws.onmessage = m => { try { const d = JSON.parse(m.data); quiet = !!d.quiet; trigger(d.event); if (d.slaps && !quiet) slapSound(d.slaps); } catch {} };
 }
 
 // ---------- load everything into memory, then wait for the tap ----------

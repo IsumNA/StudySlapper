@@ -21,6 +21,7 @@ from eyes import Eyes
 from hand import Hand
 from logic import Logic
 import config as C
+import sound
 
 STATIC = Path(__file__).parent / "static"
 phones, dashes = set(), set()
@@ -68,8 +69,11 @@ async def fire(name, slaps=0):
     print(f"[brain] {name}" + (f'  MUM: "{TEXT[line]}"' if line else "") + (f"  MOTOR: slap x{slaps}" if slaps else "") + (f"  DISPENSER: treat x{treats}" if treats else ""))
     if slaps:
         hand.slap(slaps)
-    # the phone plays one slap sound per swing; sim = no Pico plugged in, so the swing only shows on the dashboard
-    await send_all(phones, {"event": line or name, "slaps": slaps, "sim": not hand.connected})
+    quiet = C.LAPTOP_AUDIO and sound.ready      # the laptop says it; the phone only shows her face
+    if quiet:
+        sound.play(line, slaps)
+    # otherwise the phone plays the line and one slap sound per swing. sim = no Pico plugged in
+    await send_all(phones, {"event": line or name, "slaps": slaps, "sim": not hand.connected, "quiet": quiet})
 
 
 def status():
@@ -164,7 +168,10 @@ async def api(request):
         n = int(q.get("n", 1))
         hand.slap(n)
         S["slaps"], S["motor_until"] = n, time.time() + n * 0.77 + 1.0
-        await send_all(phones, {"slaps": n, "sim": not hand.connected})
+        quiet = C.LAPTOP_AUDIO and sound.ready
+        if quiet:
+            sound.play(None, n)
+        await send_all(phones, {"slaps": n, "sim": not hand.connected, "quiet": quiet})
     elif what == "treat":
         treat(int(q.get("n", 1)), "test treat")
     elif what == "cal_eyes":
@@ -251,6 +258,8 @@ def main():
     ap.add_argument("--overlay", action="store_true", help="start paused and open the floating START / STOP button for the demo")
     a = ap.parse_args()
     S["armed"] = not (a.paused or a.overlay)
+    if C.LAPTOP_AUDIO and sound.load():
+        print("Sound:     from this laptop's speakers (LAPTOP_AUDIO in config.py); the phone stays silent")
     eyes = Eyes(a.cam, enabled=not a.no_cam)
     hand = Hand(a.port, enabled=not a.no_pico, bluetooth=not a.no_bluetooth)
 
