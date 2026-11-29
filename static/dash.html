@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudySlapper dashboard</title>
+<style>
+  body { margin: 0; padding: 16px; background: #14110f; color: #f3ece4; font: 15px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 12px; } h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: #211c18; border-radius: 12px; padding: 14px; }
+  img { width: 100%; border-radius: 8px; background: #000; min-height: 120px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { padding: 5px 12px; border-radius: 99px; background: #3a322c; opacity: .45; font-weight: 600; }
+  .pill.on { opacity: 1; background: #c8372d; } .pill.good.on { background: #2e8b57; }
+  .bar { height: 14px; background: #3a322c; border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: #e0a030; transition: width .2s linear; }
+  .bar.hot i { background: #c8372d; } .bar.good i { background: #2e8b57; }
+  button { font: inherit; padding: 9px 12px; border: 0; border-radius: 8px; background: #f3ece4; color: #14110f; font-weight: 600; cursor: pointer; margin: 0 6px 6px 0; }
+  button.red { background: #c8372d; color: #fff; } button.ghost { background: #3a322c; color: #f3ece4; }
+  .mood { font-size: 28px; font-weight: 700; } small, .dim { opacity: .6; } code { font-size: 13px; }
+  .row { display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<h1>StudySlapper hub <small id="link">connecting…</small></h1>
+<div class="card" style="margin-bottom:14px">
+  <h2>Output</h2>
+  <div class="grid">
+    <div><small>Mum says</small><div class="mood" id="said">–</div><small id="saidago"></small></div>
+    <div><small>Motor</small><div class="mood" id="motor">OFF</div><small id="motorinfo"></small></div>
+  </div>
+  <p class="dim" id="log" style="white-space:pre-line;margin-bottom:0"></p>
+</div>
+<div class="grid">
+  <div class="card">
+    <h2>Webcam (what the eye tracker sees)</h2>
+    <img id="cam" src="/cam" alt="">
+    <p class="dim" id="eyeraw"></p>
+    <button onclick="api('cal_eyes')">Calibrate eyes (look at lecture, 2 s)</button>
+    <h2 style="margin-top:14px">Asleep or looking down? Show it both, once</h2>
+    <button class="ghost" onclick="api('teach_eyes?kind=closed')">Teach: eyes closed</button>
+    <button class="ghost" onclick="api('teach_eyes?kind=down')">Teach: looking down</button>
+    <button class="ghost" onclick="api('teach_eyes?forget=1')">Forget</button>
+    <p class="dim" id="teachinfo"></p>
+  </div>
+
+  <div class="card">
+    <h2>What the hub believes</h2>
+    <div class="pills">
+      <span class="pill good" id="p-face">face</span><span class="pill" id="p-away">away</span>
+      <span class="pill" id="p-down">head down</span><span class="pill" id="p-closed">eyes closed</span>
+      <span class="pill good" id="p-writing">writing</span>
+    </div>
+    <p>Mum: <span class="mood" id="mood">–</span> <small id="cool"></small></p>
+    <div class="row"><span>Looking away</span><small>→ "focus lah"</small></div><div class="bar" id="b-away"><i></i></div>
+    <div class="row"><span>Head down, not writing</span><small>→ "taking notes or wha"</small></div><div class="bar" id="b-down"><i></i></div>
+    <div class="row"><span>Eyes closed</span><small>→ "wake up" ×2</small></div><div class="bar" id="b-closed"><i></i></div>
+    <div class="row"><span>Locked in <b id="streak"></b></span><small id="treatinfo">→ sweet</small></div><div class="bar good" id="b-treat"><i></i></div>
+    <p class="dim" id="conn"></p>
+    <button id="arm" onclick="api('arm?on=' + (armed ? 0 : 1))">Pause auto</button>
+    <button class="red" onclick="api('slap?n=1')">Test slap</button>
+    <button onclick="api('treat?n=1')">Test treat</button>
+  </div>
+
+  <div class="card">
+    <h2>Writing hand (motion sensor)</h2>
+    <div class="row"><span>Jitter <b id="score">0</b></span><small>writing above <b id="thr">0</b></small></div>
+    <div class="bar" id="b-score"><i></i></div>
+    <button onclick="api('cal_hand?kind=still')">1. Calibrate still (5 s)</button>
+    <button onclick="api('cal_hand?kind=writing')">2. Calibrate writing (5 s)</button>
+    <p class="dim" id="handinfo"></p>
+    <h2>No sensor yet? Pretend (webcam stays real)</h2>
+    <button class="ghost" onclick="api('sim_writing?on=1')">I'm writing (W)</button>
+    <button class="ghost" onclick="api('sim_writing?on=0')">Stopped writing (S)</button>
+    <button class="ghost" onclick="api('sim_writing?off=1')">Use real sensor</button>
+  </div>
+
+  <div class="card">
+    <h2>Fake the sensors (test without hardware)</h2>
+    <button class="ghost" onclick="sim({})">On screen</button>
+    <button class="ghost" onclick="sim({away:1})">Look away</button>
+    <button class="ghost" onclick="sim({down:1,writing:1})">Down + writing</button>
+    <button class="ghost" onclick="sim({down:1})">Down, stopped</button>
+    <button class="ghost" onclick="sim({closed:1})">Asleep</button>
+    <button onclick="api('sim?off=1')">Back to real sensors</button>
+    <h2 style="margin-top:14px">Fire by hand (backup for the demo)</h2>
+    <button class="red" onclick="ev('look_away',1)">Look away</button>
+    <button class="red" onclick="ev('stop_writing',1)">Stop writing</button>
+    <button class="red" onclick="ev('asleep',2)">Asleep</button>
+    <button class="red" onclick="ev('lock_in',1)">Lock in</button>
+    <button class="ghost" onclick="ev('writing',0)">Proud</button>
+    <button class="ghost" onclick="ev('treat',0)">Treat</button>
+    <button class="ghost" onclick="ev('ok',0)">Neutral</button>
+  </div>
+</div>
+
+<script>
+let armed = true;
+const $ = id => document.getElementById(id);
+const api = path => fetch('/api/' + path);
+const ev = (name, slap) => fetch(`/event/${name}?slap=${slap}`);
+const sim = o => api('sim?' + ['away','down','closed','writing'].map(k => `${k}=${o[k] ? 1 : 0}`).join('&'));
+
+function show(s) {
+  armed = s.armed;
+  for (const k of ['face','away','down','closed','writing']) $('p-' + k).classList.toggle('on', !!s.inputs[k]);
+  for (const k of ['away','down','closed']) {
+    $('b-' + k).firstElementChild.style.width = (s.timers[k] * 100) + '%';
+    $('b-' + k).classList.toggle('hot', s.timers[k] > 0.7);
+  }
+  $('b-treat').firstElementChild.style.width = (s.timers.treat * 100) + '%';
+  $('streak').textContent = `${s.treat.streak.toFixed(0)} / ${s.treat.need.toFixed(0)} s`;
+  $('treatinfo').textContent = `→ sweet (${s.treat.given} earned)` + (s.treat.wait > 0 ? ` · cooldown ${s.treat.wait.toFixed(0)}s` : '');
+  $('mood').textContent = s.mood;
+  $('cool').textContent = s.cooldown > 0 ? `cooldown ${s.cooldown}s` : '';
+  $('arm').textContent = armed ? 'Pause auto' : 'Resume auto';
+  $('said').textContent = s.said ? `"${s.said}"` : (s.slaps ? '(no line)' : '–');
+  $('said').style.color = s.said && s.said_ago < 3 ? '#ff6b5e' : '';
+  $('saidago').textContent = s.last_event ? `${s.last_event} · ${s.said_ago}s ago` : 'nothing fired yet';
+  $('motor').textContent = s.motor_on ? `SLAP ×${s.slaps}` : s.treat_on ? `TREAT ×${s.treats}` : 'OFF';
+  $('motor').style.color = s.motor_on ? '#ff6b5e' : s.treat_on ? '#5fd08d' : '';
+  $('motorinfo').textContent = !s.hand.connected ? 'no Pico: this is what the servos would do' :
+    s.hand.firmware ? `Pico connected over ${s.hand.link} and answering: servos really move` : 'Pico connected but its program is NOT answering: servos will not move (copy main.py onto it, see terminal)';
+  $('log').textContent = s.log.map(l => `${l.t}  ${l.event}  ${l.said ? '"' + l.said + '"' : ''}  ${l.slaps ? 'slap ×' + l.slaps : ''}${l.treats ? 'treat ×' + l.treats : ''}`).join('\n');
+  const e = s.eyes, h = s.hand;
+  const snd = s.phone_sound || [], bad = snd.filter(x => x !== 'running' && x !== 'plain player');
+  $('conn').style.color = bad.length ? '#ff6b5e' : '';
+  $('conn').textContent = `phones: ${s.phones}${bad.length ? ' — SOUND ' + bad.join('/').toUpperCase() + ': tap the phone screen' : snd.length ? ' (sound ok)' : ''} · camera: ${!e.running ? 'off' : e.stalled ? 'FROZEN (ignoring it)' : e.fps + ' fps'} · Pico: ${!h.connected ? 'not found' : h.firmware ? 'connected (' + h.link + ')' : 'connected, program not answering'}` +
+    (e.sim || h.sim !== null ? ' · FAKE SENSORS ON' : '');
+  $('eyeraw').textContent = e.calibrating ? 'calibrating… keep looking at the lecture' :
+    !e.d ? 'waiting for a face to calibrate on…' :
+    `change from your calibrated pose (triggers at): looking sideways ${(e.d.yaw + 40 * (e.d.side ?? 0)).toFixed(0)}° (±13; head ${e.d.yaw.toFixed(0)}°) · looking up ${(-e.d.pitch + 30 * ((e.d.up ?? 0) - e.d.look_down)).toFixed(0)}° (11) · head down ${e.d.pitch.toFixed(0)}° (12) · ` +
+    `eyelids lowered ${e.d.blink.toFixed(2)} (0.30) · eyes down ${e.d.look_down.toFixed(2)} (0.30) · eyes sideways ${e.d.gaze.toFixed(2)} (±0.12) / ${(e.d.side ?? 0).toFixed(2)}`;
+  $('teachinfo').textContent = e.teaching ? `LEARNING "${e.teaching === 'closed' ? 'eyes closed' : 'looking down'}": do it now and hold for 4 seconds…` :
+    (e.taught || []).length === 2 ? 'Taught: it tells the two apart from your own examples.' :
+    `Press a button, then ${'do that and hold it for 4 seconds'}. ${(e.taught || []).length ? 'Learnt ' + e.taught.join(', ') + '; now teach the other one.' : 'Not taught yet: head level = asleep, head tipped down = looking down.'}`;
+  $('score').textContent = h.score; $('thr').textContent = h.threshold;
+  $('b-score').firstElementChild.style.width = Math.min(100, h.score / (h.threshold * 3) * 100) + '%';
+  $('b-score').classList.toggle('hot', h.score > h.threshold);
+  $('handinfo').textContent = !h.imu ? (h.sensor ? 'hand sensor connected over Bluetooth, waiting for readings…' : 'no motion sensor found (XIAO off or out of range?): use W / S below to say whether you are writing') : h.calibrating ? `recording ${h.calibrating}…` :
+    `${h.sensor ? 'XIAO over Bluetooth · ' : ''}still level ${h.levels.still?.toFixed(1) ?? '–'} · writing level ${h.levels.writing?.toFixed(1) ?? '–'}`;
+}
+let wasDown = false;
+$('cam').onerror = () => setTimeout(() => { $('cam').src = '/cam?' + Date.now(); }, 1000);
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/dash`);
+  // the webcam picture is one long download: when the hub restarts it dies and the browser just keeps the last
+  // frame, so start it again every time the link to the hub comes (back) up
+  ws.onopen = () => { $('link').textContent = 'live'; if (wasDown) $('cam').src = '/cam?' + Date.now(); wasDown = false; };
+  ws.onclose = () => { wasDown = true; $('link').textContent = 'reconnecting…'; setTimeout(connect, 1000); };
+  ws.onmessage = m => show(JSON.parse(m.data));
+}
+connect();
+document.addEventListener('keydown', e => { if (e.key === 'w') api('sim_writing?on=1'); if (e.key === 's') api('sim_writing?on=0'); });
+</script>
+</body>
+</html>
