@@ -22,8 +22,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 BASE = f"http://127.0.0.1:{PORT}/api/"
 FACES = Path(__file__).parent / "static" / "m"
-SETTLE = 3           # after pressing START: a 3-2-1 countdown to get your eyes off this button and onto the lecture
-CALIBRATE = 2.3      # then the hub measures your "watching" pose for 2 s (longer if you were still moving)
+SETTLE = 2           # after pressing START: a 2-1 countdown to get your eyes off this button and onto the lecture
+CALIBRATE = 1.7      # then the hub measures your "watching" pose for 1.5 s (up to twice more if you were moving)
 
 # ---------- the look ----------
 # A sticker: cream card, thick ink outline, hard offset shadow. The colours are mum's: the ink and lilac of her
@@ -310,7 +310,7 @@ class Overlay:
             self.d["count"], self.state = 0, "learning"
             api("cal_eyes")                      # the pose you hold now becomes "watching the lecture"
             time.sleep(CALIBRATE)
-            for _ in range(40):                  # it starts again by itself if you were still moving: wait for it
+            for _ in range(20):                  # it measures again by itself if you were still moving: wait for it
                 s = api("status")
                 if s is None or not s["eyes"]["calibrating"] or not s["eyes"]["running"]:
                     break

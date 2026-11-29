@@ -104,6 +104,7 @@ class Eyes:
         self.jpeg = None
         self.fps = 0.0
         self._cal = None                 # (end_time, samples)
+        self._cal_tries, self._cal_best = 0, None        # retries of a shaky calibration, and the steadiest attempt so far
         self._teach = None               # (kind, start_time, end_time, samples): learning 'closed' or 'down'
         self.taught = {}                 # {"closed": {...}, "down": {...}} your own examples, kept in calib.json
         try:
@@ -115,8 +116,10 @@ class Eyes:
         if enabled:
             threading.Thread(target=self._run, daemon=True).start()
 
-    def calibrate(self, seconds=2.0):
+    def calibrate(self, seconds=1.5, again=False):
         """Look at the lecture normally for `seconds`; that pose becomes 'on screen'."""
+        if not again:
+            self._cal_tries, self._cal_best = 0, None
         self._cal = (time.time() + seconds, [])
 
     def teach(self, kind, wait=1.0, seconds=2.5):
@@ -166,17 +169,23 @@ class Eyes:
         if len(s) < 5:
             return
         base = {k: sorted(x[k] for x in s)[len(s) // 2] for k in s[0]}
-        # the pose has to be one steady look: if the head or eyes travelled during the 2 s (still turning back from
-        # pressing a button, say), the middle of it is not "looking at the lecture"
+        # The pose should be one steady look with the eyes open. If the head or eyes travelled a long way during it
+        # (still turning back from pressing a button, say), or the eyes were shut, try again - but only twice. After
+        # that the steadiest attempt is used, so calibration always finishes within a few seconds. Nothing here
+        # judges *where* you were looking: with the screen below the webcam, eyes on the lecture read as "looking
+        # down" to the camera, and refusing that left some people uncalibrated for a minute and a half.
         spread = lambda k: (lambda v: v[int(len(v) * 0.9)] - v[int(len(v) * 0.1)])(sorted(x[k] for x in s))
-        if spread("yaw") > 8 or spread("pitch") > 8 or spread("side") > 0.3:
-            print("[eyes] you were still moving; calibrating again (keep looking at the lecture)")
-            self.calibrate()
+        shaky = spread("yaw") / 12 + spread("pitch") / 14 + spread("side") / 0.45 + (3 if base["blink"] > 0.6 else 0) + (3 if abs(base["yaw"]) > 35 else 0)
+        if self._cal_best is None or shaky < self._cal_best[0]:
+            self._cal_best = (shaky, base)
+        bad = spread("yaw") > 12 or spread("pitch") > 14 or spread("side") > 0.45 or base["blink"] > 0.6 or abs(base["yaw"]) > 35
+        if bad and self._cal_tries < 2:
+            self._cal_tries += 1
+            print("[eyes] that look wasn't steady (moving, or eyes shut); measuring once more - keep looking at the lecture")
+            self.calibrate(again=True)
             return
-        if base["look_down"] > 0.5 or base["blink"] > 0.4 or abs(base["yaw"]) > 25:
-            print("[eyes] that wasn't someone looking at the screen (eyes down/shut or head turned); calibrating again")
-            self.calibrate()
-            return
+        base = self._cal_best[1]
+        self._cal_tries, self._cal_best = 0, None
         self.base, self._base0 = base, dict(base)
         d = json.loads(CALIB.read_text()) if CALIB.exists() else {}
         d["eyes_base"] = self.base        # kept for reference only
