@@ -100,9 +100,9 @@ def face(mood, size):
 
 
 LOOK = {  # state -> (mum's mood, accent, card colour, tag, headline, button)
-    "off": ("neutral", JADE, CREAM, "PAUSED", "Mum's on a break", "play"),
+    "off": ("neutral", JADE, CREAM, "PAUSED", "Auntie's on a break", "play"),
     "starting": ("neutral", MARIGOLD, CREAM, "GET READY", "Eyes on the lecture", "wait"),
-    "on": ("suspicious", CHILLI, CREAM, "LIVE", "Mum is watching", "stop"),
+    "on": ("suspicious", CHILLI, CREAM, "LIVE", "Auntie is watching", "stop"),
     "slap": ("shouting", CHILLI, CHILLI, "OUCH", "SLAP!", "stop"),
     "treat": ("proud", JADE, JADE, "LOCKED IN", "Have a sweet", "stop"),
     "nohub": ("neutral", PAPER, CREAM, "OFFLINE", "Hub not running", "none"),

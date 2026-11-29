@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>StudySlapper Mum</title>
+<title>StudySlapper Auntie</title>
 <style>
   /* mum's still is the page background, so there is never a blank screen behind the videos.
      The whole picture is always shown (never cropped to fill the screen, which zoomed her right in). */
@@ -39,7 +39,7 @@
 <div id="backdrop"></div>
 <div id="faces"></div>
 <div id="status"></div>
-<div id="start"><span id="startmsg">Loading Mum… 0%</span><small>turn the phone's volume up and silent mode off<br>long-press anywhere later for test buttons</small></div>
+<div id="start"><span id="startmsg">Loading Auntie… 0%</span><small>turn the phone's volume up and silent mode off<br>long-press anywhere later for test buttons</small></div>
 <div id="test"></div>
 
 <script>
@@ -373,10 +373,10 @@ let ready = false;
         els[name] = new Audio(URL.createObjectURL(new Blob([data.slice(0)], { type: "audio/mpeg" })));
       }
     } catch { if (kind === "v") vids[name].src = url; else els[name] = new Audio(url); }
-    msg.textContent = `Loading Mum… ${Math.round(++done / jobs.length * 100)}%`;
+    msg.textContent = `Loading Auntie… ${Math.round(++done / jobs.length * 100)}%`;
   }));
   ready = true;
-  msg.textContent = "Tap to wake up Mum";
+  msg.textContent = "Tap to wake up Auntie";
 })();
 
 document.getElementById("start").addEventListener("click", async () => {
