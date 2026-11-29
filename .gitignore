@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+# per-machine state and recordings
+calib.json
+debug_trace.csv
+# downloaded by fetch_assets.py (65 MB of source clips and the face model)
+static/faces/
+face_landmarker.task
+# raw voice takes and replaced files
+new_voice/
+static/audio/_old/
+# built by make_web_demo.py
+web_demo/
+# planning notes, editor and tool folders
+idea.pdf
+.vercel/
+.env*
+.claude/
+.vscode/
