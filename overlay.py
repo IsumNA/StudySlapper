@@ -123,6 +123,9 @@ def render(state, d, t, k=1.0):
     danger = d.get("danger", 0.0) if state == "on" else 0.0
     if danger > 0.03:
         mood, headline = WARN.get(d.get("why"), WARN["away"])
+    writing = state == "on" and d.get("writing") and danger <= 0.03
+    if writing:                                          # the hand sensor says you are taking notes: she approves
+        mood, tag, headline = "proud", "WRITING", "Good. Keep writing"
     z = 2 * k                                            # drawn at double size, then shrunk: smooth edges
     px = lambda v: int(round(v * z))
     box = lambda x0, y0, x1, y1: (px(x0), px(y0), px(x1), px(y1))
@@ -137,7 +140,7 @@ def render(state, d, t, k=1.0):
     # mum: a photo sticker with a coloured disc peeking out behind it
     cx, cy, r = 57, BY, 37
     g.ellipse(box(cx - r + 5, cy - r + 5, cx + r + 5, cy + r + 5), fill=INK)
-    g.ellipse(box(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3), fill=CREAM if loud else accent, outline=INK, width=line)
+    g.ellipse(box(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3), fill=CREAM if loud else JADE if writing else accent, outline=INK, width=line)
     f = face(mood, px(r * 2 - 8))
     im.paste(f, (px(cx) - f.width // 2, px(cy) - f.height // 2), f)
     g = ImageDraw.Draw(im, "RGBA")
@@ -154,7 +157,7 @@ def render(state, d, t, k=1.0):
     tx0 = end + px(8)
     g.rounded_rectangle((tx0, px(13.5), tx0 + tw + dot + px(14), px(30.5)), radius=px(8.5), fill=INK)
     if dot:
-        g.ellipse((tx0 + px(7), px(18.5), tx0 + px(14), px(25.5)), fill=CHILLI if (blink or state == "slap") and not loud else CREAM if loud else (120, 60, 70))
+        g.ellipse((tx0 + px(7), px(18.5), tx0 + px(14), px(25.5)), fill=JADE if writing else CHILLI if (blink or state == "slap") and not loud else CREAM if loud else (120, 60, 70))
     spaced(g, (tx0 + px(7) + dot, px(16)), tag, tf, CREAM, px(1.2))
 
     # the big line shrinks to fit beside the button
@@ -203,7 +206,7 @@ class Overlay:
         except Exception:
             pass
         self.state, self.busy = "nohub", False
-        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": ""}
+        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False}
         self._was_slapping, self._drawn, self._moved = False, None, False
         r = self.root = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96.0)
@@ -274,6 +277,7 @@ class Overlay:
                 self._was_slapping = slapping
                 self.d["sweets"] = s["treat"]["given"]
                 self.d["streak"] = round(s["treat"]["streak"] / max(s["treat"]["need"], 0.1), 2)
+                self.d["writing"] = bool(s["inputs"].get("writing"))
                 timers = {k: s["timers"].get(k, 0.0) for k in ("away", "down", "closed")}
                 why = max(timers, key=timers.get)
                 self.d["danger"], self.d["why"] = round(timers[why], 2), why if timers[why] > 0 else ""
