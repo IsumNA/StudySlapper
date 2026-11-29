@@ -269,7 +269,7 @@ def main():
         import subprocess, sys
         subprocess.Popen([sys.executable, str(Path(__file__).parent / "overlay.py"), str(a.http)])
         print("Overlay:   START / STOP button is in the top right corner of the screen (paused until you press START)")
-    web.run_app(app, host="0.0.0.0", port=a.http, print=None)
+    web.run_app(app, host="0.0.0.0", port=a.http, print=None, shutdown_timeout=1.0)   # Ctrl+C stops it at once, even with pages open
 
 
 if __name__ == "__main__":
