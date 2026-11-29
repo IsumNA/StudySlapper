@@ -46,6 +46,17 @@ def jitter(samples):
     return sum(math.dist(s, m) for s in samples) / n
 
 
+def busy(samples, level):
+    """Share of the window in which the hand is actually moving (each reading further than `level` from the
+    window's middle value). Writing is continuous small movement: most of the window. A single jerk is a sliver of
+    it. (The middle value, not the average: one big jerk drags the average away from every other reading.)"""
+    n = len(samples)
+    if n < 10:
+        return 0.0
+    m = [sorted(s[k] for s in samples)[n // 2] for k in range(3)]
+    return sum(math.dist(s, m) > level for s in samples) / n
+
+
 class Hand:
     def __init__(self, port=None, enabled=True, bluetooth=True):
         self.port, self.enabled, self.bluetooth = port, enabled, bluetooth
@@ -149,7 +160,7 @@ class Hand:
             return
         self.score = jitter(self._win)
         now = time.time()
-        if self.threshold < self.score < C.WRITE_MAX:
+        if self.threshold < self.score < C.WRITE_MAX and busy(self._win, self.threshold * 0.4) >= C.WRITE_BUSY:
             self._last_active = now
         if self._cal:
             self._cal[2].append(self.score)

@@ -4,7 +4,7 @@
 AWAY_LIMIT = 1.5      # eyes/head off the lecture, not writing
 DOWN_LIMIT = 2.0      # head or eyes down but hand not writing
 CLOSED_LIMIT = 1.5    # eyes shut, head level (blinks are < 0.4 s)
-COOLDOWN = 4.0        # quiet time after a slap so the voice line can finish
+COOLDOWN = 3.0        # quiet time after a slap so the voice line can finish (nothing else can fire during it)
 
 # --- eye tracking (differences from your calibrated "looking at the screen" pose) ---
 LOOK_AWAY = 11.0      # looking sideways: head turn plus where the eyes point, added up, in degrees (lower = more sensitive)
@@ -29,19 +29,27 @@ NOD_DEG = 6.0         # eyelids shut with the head tipped at least this far down
 BLINK_CLOSED = 0.40   # eyes count as shut when the 0..1 eyelid-shut score rises this much (lower = more sensitive). Looking
                       #    down only lowers it by 0.15 to 0.35, which is why this isn't lower
 BLINK_LOWERED = 0.30  # (after the two Teach buttons: eyelids lowered this much are compared with your examples)
+SHUT_SCORE = 0.66     # ...or when eyelid score + EAR_WEIGHT x (how much the eye opening measured on the picture has shrunk)
+EAR_WEIGHT = 2.0      #    passes this. The eyelid score alone sometimes only reaches 0.36 with the eyes fully shut; the
+                      #    measured opening still collapses (by about 0.18, against about 0.10 for looking down)
+EYES_UNSURE_LIDS = 0.25   # with the eyelids this far down, or the eye opening shrunk by EYES_UNSURE_EAR, where the eyes
+EYES_UNSURE_EAR = 0.12    # point can't be trusted: "looking away" then goes by the head alone
 # Lowered eyelids mean asleep OR looking down at the desk, and the two look alike to a webcam. Until you press the two
 # "Teach" buttons on the dashboard, the head decides: head level = asleep, head tipped down = looking down.
 FLAG_WINDOW = 0.8     # each flag is a vote over the last this-many seconds of frames...
 FLAG_ON = 0.7         # ...it turns on when this share of them agree (so a few noisy frames can't start a timer)
 FLAG_OFF = 0.3        # ...and off again below this share (so one clean frame can't reset a timer)
-ADAPT_SECONDS = 10.0  # while you are on screen, the calibrated pose slowly follows how you are sitting now
-ADAPT_MAX = {"yaw": 15.0, "pitch": 15.0, "gaze": 0.08, "side": 0.10, "look_down": 0.15}   # ...but never further than this from calibration
+ADAPT_SECONDS = 40.0  # while you are on screen, the calibrated pose slowly follows how you are sitting now. Slow on purpose:
+                      #    at 10 s, holding a not-quite-triggering look made it the new normal and detection went dead for a while
+ADAPT_MAX = {"yaw": 6.0, "pitch": 6.0, "gaze": 0.04, "side": 0.06, "look_down": 0.08}   # ...and never further than this from calibration
 NO_FACE_IS_AWAY = True
 
 # --- writing detection (XIAO on the writing hand) ---
 WRITE_THRESHOLD = 12.0  # deg/s of hand jitter; overwritten by calibration (calib.json)
 WRITE_MAX = 250.0       # above this it's waving, not writing
 WRITE_HOLD = 1.5        # still counts as writing this long after the last pen stroke
+WRITE_BUSY = 0.45       # writing keeps the hand moving: at least this share of the last second must be in motion. One jerk
+                        #    of the hand (reaching for a drink) moves it for a fifth of a second and used to count as writing
 IMU_WINDOW = 50         # samples (1 s at 50 Hz)
 
 # --- where the sound comes from ---

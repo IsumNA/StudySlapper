@@ -72,14 +72,18 @@ def down_score(d):
 def classify(f, base, taught=None, down_at=None):
     d = {k: f[k] - base[k] for k in f}
     looking_down = down_score(d) > (down_at or C.LOOK_DOWN_DEG)
+    # eyes shut: the model's eyelid score, backed up by how far the eye opening measured on the picture has collapsed
+    shut = d["blink"] > C.BLINK_CLOSED or d["blink"] + C.EAR_WEIGHT * max(0.0, -d["ear"]) > C.SHUT_SCORE
     if taught and "closed" in taught and "down" in taught:
-        lids = d["blink"] > C.BLINK_LOWERED               # eyelids lowered: asleep, or just looking down at the desk
+        lids = shut or d["blink"] > C.BLINK_LOWERED       # eyelids lowered: asleep, or just looking down at the desk
         closed = lids and nearer_closed(d, taught)        # you showed it both: go by which one this looks like
         down = (looking_down or lids) and not closed
     else:
-        closed = d["blink"] > C.BLINK_CLOSED and d["pitch"] < C.NOD_DEG     # shut, head level = asleep
+        closed = shut and d["pitch"] < C.NOD_DEG          # shut, head level = asleep
         down = looking_down and not closed
-    if closed or down:                   # eyes can't be read: go by the head alone
+    # where the eyes point can only be trusted while they are properly open
+    blind = closed or down or d["blink"] > C.EYES_UNSURE_LIDS or -d["ear"] > C.EYES_UNSURE_EAR
+    if blind:                            # eyes can't be read: go by the head alone
         side = abs(d["yaw"]) > C.YAW_AWAY
     else:
         # Where she is looking = head turn + eye turn. A small head turn with the eyes going the same way is
@@ -89,7 +93,7 @@ def classify(f, base, taught=None, down_at=None):
         eye = C.EYE_DEG * d["side"] * (C.EYE_RIGHT_BOOST if d["side"] > 0 and d["yaw"] > -2 else 1.0)
         side = (abs(d["yaw"] + eye) > C.LOOK_AWAY or abs(d["yaw"]) > C.YAW_MAX
                 or abs(d["gaze"]) > C.GAZE_AWAY)
-    if closed or down:
+    if blind:
         up = d["pitch"] < -C.PITCH_UP
     else:
         # same idea upwards: head tipped back + eyes up = looking over the laptop; head back but eyes down on the screen is fine

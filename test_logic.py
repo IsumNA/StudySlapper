@@ -1,7 +1,7 @@
 """Replays the demo script against the rules. Run: python test_logic.py"""
 import config as C
 from logic import Logic
-from hand import jitter
+from hand import jitter, busy
 from eyes import features, classify, head_angles
 import math, random
 
@@ -15,7 +15,7 @@ def run(steps):
             if r: out.append((round(t, 1), *r))
     return out
 
-demo = run([(5, {}), (4, dict(away=True)), (5, {}), (4, dict(down=True, writing=True)),
+demo = run([(5, {}), (4, dict(away=True)), (5, {}), (3, dict(down=True, writing=True)),
             (4, dict(down=True)), (5, {}), (3.5, dict(closed=True)), (3, {})])
 print(demo)
 names = [e[1] for e in demo]
@@ -59,6 +59,11 @@ still = [[random.gauss(0, 1) for _ in range(3)] for _ in range(50)]
 write = [[40 * math.sin(i * 1.3) + random.gauss(0, 5), 30 * math.cos(i * 0.9), random.gauss(0, 8)] for i in range(50)]
 print("jitter still %.1f writing %.1f" % (jitter(still), jitter(write)))
 assert jitter(still) < C.WRITE_THRESHOLD < jitter(write) < C.WRITE_MAX
+# one jerk of the hand in an otherwise still second is loud enough to pass the jitter test, but it isn't writing
+jerk = [[random.gauss(0, 1) + (150 if 20 <= i < 28 else 0), random.gauss(0, 1), random.gauss(0, 1)] for i in range(50)]
+level = C.WRITE_THRESHOLD * 0.4
+print("busy still %.2f writing %.2f jerk %.2f (jerk jitter %.1f)" % (busy(still, level), busy(write, level), busy(jerk, level), jitter(jerk)))
+assert jitter(jerk) > C.WRITE_THRESHOLD and busy(jerk, level) < C.WRITE_BUSY <= busy(write, level) and busy(still, level) < C.WRITE_BUSY
 
 # eye features on a synthetic face
 def face(yaw=0.0, pitch=0.0, gaze=0.0, open_=1.0):
@@ -98,6 +103,11 @@ assert not c(look_down=0.15)["down"] and not c(blink=0.2)["down"]     # eyes dri
 assert c(pitch=1.7, look_down=0.17, blink=0.16)["down"] and c(pitch=2.4, look_down=0.06, blink=0.21)["down"]
 assert c(pitch=-1.7, look_down=0.16, blink=0.21) == dict(closed=False, down=True, away=False)     # ...and it isn't sleep
 assert c(pitch=-3.5, look_down=0.19, blink=0.50)["closed"]                                        # this is
+# eyes shut where the eyelid score only reached 0.36: the measured eye opening collapsing settles it
+assert c(blink=0.36, look_down=0.30, ear=-0.17) == dict(closed=True, down=False, away=False)
+assert c(blink=0.22, look_down=0.22, ear=-0.10, pitch=2) == dict(closed=False, down=True, away=False)     # looking down closes them less
+# half-shut eyes point nowhere reliable: they must not read as "looking away"
+assert not c(blink=0.30, side=-0.6, gaze=0.2, up=0.4)["away"] and c(blink=0.30, yaw=20)["away"]
 # a look down learnt from the wearer: more than half way to it counts, less doesn't
 cd = lambda at, **k: classify({**base, **{n: base[n] + v for n, v in k.items()}}, base, None, at)
 assert cd(6.0, pitch=3, look_down=0.1)["down"] and not cd(11.0, pitch=3, look_down=0.1)["down"]
