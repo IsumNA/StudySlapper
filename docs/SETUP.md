@@ -51,6 +51,7 @@ python brain.py
 ```
 - Dashboard: http://localhost:8080/dash
 - Phone: open the printed URL, tap once. Laptop on the phone's hotspot if venue Wi-Fi blocks it.
+- For the demo: `python brain.py --overlay` starts paused and puts a small START / STOP button on top of everything, including a full-screen lecture. Press START while looking at the lecture: it learns that pose for 2 s, then goes live. Drag it by its status line; right-click closes it.
 - Test one part at a time: `--no-cam`, `--no-pico`, `--no-bluetooth`, `--cam 1`, `--port COM5` (Windows) or `--port /dev/cu.usbmodemXXXX` (Mac)
 
 ## Test the eye tracking before the hardware exists

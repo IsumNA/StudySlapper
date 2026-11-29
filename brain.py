@@ -154,7 +154,9 @@ async def event(request):                       # manual trigger: /event/look_aw
 
 async def api(request):
     what, q = request.match_info["what"], request.query
-    if what == "arm":
+    if what == "status":                        # just report (the demo overlay polls this)
+        pass
+    elif what == "arm":
         S["armed"] = q.get("on", "1") == "1"
         logic.__init__()
     elif what == "slap":
@@ -244,7 +246,10 @@ def main():
     ap.add_argument("--no-pico", "--no-xiao", dest="no_pico", action="store_true")
     ap.add_argument("--no-bluetooth", action="store_true", help="don't look for the wireless hand sensor (XIAO)")
     ap.add_argument("--http", type=int, default=8080)
+    ap.add_argument("--paused", action="store_true", help="start with slapping paused (resume from the dashboard or the overlay)")
+    ap.add_argument("--overlay", action="store_true", help="start paused and open the floating START / STOP button for the demo")
     a = ap.parse_args()
+    S["armed"] = not (a.paused or a.overlay)
     eyes = Eyes(a.cam, enabled=not a.no_cam)
     hand = Hand(a.port, enabled=not a.no_pico, bluetooth=not a.no_bluetooth)
 
@@ -259,6 +264,10 @@ def main():
     app.router.add_get("/api/{what}", api)
     app.router.add_static("/", STATIC)
     print(f"Phone:     http://{local_ip()}:{a.http}\nDashboard: http://localhost:{a.http}/dash")
+    if a.overlay:
+        import subprocess, sys
+        subprocess.Popen([sys.executable, str(Path(__file__).parent / "overlay.py"), str(a.http)])
+        print("Overlay:   START / STOP button is in the top right corner of the screen (paused until you press START)")
     web.run_app(app, host="0.0.0.0", port=a.http, print=None)
 
 
