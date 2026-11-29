@@ -7,8 +7,11 @@ CLOSED_LIMIT = 1.5    # eyes shut, head level (blinks are < 0.4 s)
 COOLDOWN = 4.0        # quiet time after a slap so the voice line can finish
 
 # --- eye tracking (differences from your calibrated "looking at the screen" pose) ---
-LOOK_AWAY = 13.0      # looking sideways: head turn plus where the eyes point, added up, in degrees
+LOOK_AWAY = 11.0      # looking sideways: head turn plus where the eyes point, added up, in degrees (lower = more sensitive)
 EYE_DEG = 40.0        # ...counting eyes fully to one side as this many degrees (higher = small glances count for more)
+EYE_RIGHT_BOOST = 2.0 # ...and eyes to the right count this many times more. The tracker reads this wearer's eyes as moving
+                      #    about a third as far to the right as to the left (measured from a recording: -0.45 against +0.15
+                      #    for the same kind of glance), so right glances were only just being caught. 1.0 = both sides equal
 YAW_AWAY = 16.0       # head turned sideways when the eyes can't be read (shut or looking down), degrees
 YAW_MAX = 30.0        # head turned this far is away wherever the eyes point
 LOOK_UP = 8.0         # looking up over the screen: head tip plus where the eyes point, added up, in degrees (lower = more sensitive)

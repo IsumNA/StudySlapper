@@ -82,7 +82,9 @@ assert c() == dict(closed=False, down=False, away=False)
 assert c(yaw=25)["away"] and c(yaw=-25)["away"] and c(gaze=0.15)["away"] and c(pitch=-20)["away"]
 assert c(pitch=15)["down"] and c(pitch=7, look_down=0.4)["down"] and not c(pitch=7)["down"]
 assert c(blink=0.5)["closed"] and not c(blink=0.13)["closed"]             # normal eyelid wobble isn't sleep
-assert c(side=0.5)["away"] and c(side=-0.5)["away"] and not c(side=0.25)["away"]   # eyes only, head still
+assert c(side=0.5)["away"] and c(side=-0.5)["away"] and not c(side=-0.25)["away"] and not c(side=0.1)["away"]   # eyes only, head still
+assert c(yaw=8, side=0.15)["away"] and c(yaw=-5, side=-0.45)["away"]    # the two glances as recorded: right is mostly head, left mostly eyes
+assert not c(yaw=-12, side=0.3)["away"]                                 # head left, eyes back on the screen: the right-eye boost must not flip it
 assert c(yaw=-8, side=-0.3)["away"] and c(yaw=8, side=0.3)["away"]       # small head turn + eyes the same way, either side
 assert not c(yaw=12, side=-0.3)["away"] and c(yaw=35, side=-0.6)["away"]  # eyes back on the screen is fine, unless the head is right round
 assert not c(blink=0.5, gaze=0.15)["away"]              # closed eyes aren't 'looking away'

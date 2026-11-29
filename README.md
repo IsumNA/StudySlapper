@@ -66,7 +66,7 @@ Head angle alone fails: people turn their head a little and their eyes a lot. Ey
 your head left and look back at the screen with your eyes, and you are still watching. So gaze is the sum:
 
 ```
-looking sideways = head yaw + 40° × eye turn                    (triggers past 13°)
+looking sideways = head yaw + 40° × eye turn                    (triggers past 11°)
 looking up       = −head pitch + 40° × (eyes up − eyes down)    (triggers past 8°)
 looking down     = head pitch + eyes down, up to 6°              (triggers past 9°)
 ```

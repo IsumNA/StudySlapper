@@ -132,7 +132,7 @@ function show(s) {
     (e.sim || h.sim !== null ? ' · FAKE SENSORS ON' : '');
   $('eyeraw').textContent = e.calibrating ? 'calibrating… keep looking at the lecture' :
     !e.d ? 'waiting for a face to calibrate on…' :
-    `change from your calibrated pose (triggers at): looking sideways ${(e.d.yaw + 40 * (e.d.side ?? 0)).toFixed(0)}° (±13; head ${e.d.yaw.toFixed(0)}°) · looking up ${(-e.d.pitch + 40 * ((e.d.up ?? 0) - e.d.look_down)).toFixed(0)}° (8) · looking down ${(e.d.pitch + Math.min(6, 30 * Math.max(0, e.d.look_down))).toFixed(0)}° (9; head ${e.d.pitch.toFixed(0)}°) · ` +
+    `change from your calibrated pose (triggers at): looking sideways ${(e.d.yaw + 40 * (e.d.side ?? 0) * ((e.d.side ?? 0) > 0 && e.d.yaw > -2 ? 2 : 1)).toFixed(0)}° (±11; head ${e.d.yaw.toFixed(0)}°) · looking up ${(-e.d.pitch + 40 * ((e.d.up ?? 0) - e.d.look_down)).toFixed(0)}° (8) · looking down ${(e.d.pitch + Math.min(6, 30 * Math.max(0, e.d.look_down))).toFixed(0)}° (9; head ${e.d.pitch.toFixed(0)}°) · ` +
     `eyelids lowered ${e.d.blink.toFixed(2)} (0.30) · eyes down ${e.d.look_down.toFixed(2)} · eyes sideways ${e.d.gaze.toFixed(2)} (±0.12) / ${(e.d.side ?? 0).toFixed(2)}`;
   $('teachinfo').textContent = e.teaching ? `LEARNING "${e.teaching === 'closed' ? 'eyes closed' : 'looking down'}": do it now and hold for 4 seconds…` :
     (e.taught || []).length === 2 ? 'Taught: it tells the two apart from your own examples.' :

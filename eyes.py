@@ -77,7 +77,10 @@ def classify(f, base, taught=None):
     else:
         # Where she is looking = head turn + eye turn. A small head turn with the eyes going the same way is
         # looking away; a head turn with the eyes coming back to the screen is not.
-        side = (abs(d["yaw"] + C.EYE_DEG * d["side"]) > C.LOOK_AWAY or abs(d["yaw"]) > C.YAW_MAX
+        # (Eyes to the right are read weaker than eyes to the left, so they are scaled up - but not when the head
+        # is turned the other way, where the eyes coming back to the screen must still cancel the head turn.)
+        eye = C.EYE_DEG * d["side"] * (C.EYE_RIGHT_BOOST if d["side"] > 0 and d["yaw"] > -2 else 1.0)
+        side = (abs(d["yaw"] + eye) > C.LOOK_AWAY or abs(d["yaw"]) > C.YAW_MAX
                 or abs(d["gaze"]) > C.GAZE_AWAY)
     if closed or down:
         up = d["pitch"] < -C.PITCH_UP
