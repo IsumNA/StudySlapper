@@ -109,7 +109,9 @@ function show(s) {
     $('b-' + k).firstElementChild.style.width = (s.timers[k] * 100) + '%';
     $('b-' + k).classList.toggle('hot', s.timers[k] > 0.7);
   }
-  $('b-treat').firstElementChild.style.width = (s.timers.treat * 100) + '%';
+  const cooling = s.treat.wait > 0 && s.treat.cooldown > 0;      // just had a sweet: a blue bar fills until the count starts again
+  $('b-treat').firstElementChild.style.width = ((cooling ? 1 - s.treat.wait / s.treat.cooldown : s.timers.treat) * 100) + '%';
+  $('b-treat').firstElementChild.style.background = cooling ? '#4287f5' : '';
   $('streak').textContent = `${s.treat.streak.toFixed(0)} / ${s.treat.need.toFixed(0)} s`;
   $('treatinfo').textContent = `→ sweet (${s.treat.given} earned)` + (s.treat.wait > 0 ? ` · cooldown ${s.treat.wait.toFixed(0)}s` : '');
   $('mood').textContent = s.mood;

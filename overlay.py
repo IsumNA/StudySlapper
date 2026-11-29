@@ -34,6 +34,7 @@ BX, BY, BR = W - 57, (H - 6) / 2, 27      # the round button
 KEY = (1, 1, 1)     # this exact colour is see-through (outside the rounded card)
 CREAM, PAPER, INK = (255, 243, 222), (240, 224, 196), (27, 21, 48)
 CHILLI, JADE, MARIGOLD, LILAC = (240, 67, 58), (25, 195, 125), (255, 182, 39), (183, 156, 255)
+BLUE = (66, 135, 245)   # the pause after a sweet
 
 def api(path):
     """Ask the hub something. Returns its status, or None if the hub isn't running."""
@@ -170,6 +171,8 @@ def render(state, d, t, k=1.0):
 
     slaps, sweets = d.get("slaps", 0), d.get("sweets", 0)
     note = d.get("note") or f"{slaps} slap{'s' * (slaps != 1)}   /   {sweets} sweet{'s' * (sweets != 1)}"
+    if not d.get("note") and d.get("cool", 0) > 0 and state in ("on", "treat"):
+        note = f"{sweets} sweet{'s' * (sweets != 1)}   /   counting again in {d.get('cool_s', 0):.0f}s"
     g.text((px(x), px(66)), "run  python brain.py" if state == "nohub" else note, font=font(px(12.5), "body"), fill=INK + (200,))
 
     # progress to the next sweet: a chunky outlined bar
@@ -177,8 +180,11 @@ def render(state, d, t, k=1.0):
     g.rounded_rectangle(box(bx0, by0, bx1, by1), radius=px(5), fill=CREAM if loud else PAPER, outline=INK, width=px(2))
     share = max(0.0, min(1.0, d.get("streak", 0.0))) if state in ("on", "slap", "treat") else 0.0
     fill = INK if loud else JADE
+    cool = d.get("cool", 0.0) if state in ("on", "treat") else 0.0
     if danger > 0.03:
         share, fill = min(1.0, danger), CHILLI
+    elif cool > 0:                                       # just had a sweet: a blue bar fills until the count starts again
+        share, fill = max(0.07, 1.0 - cool), BLUE
     if share > 0.06:
         g.rounded_rectangle(box(bx0, by0, bx0 + (bx1 - bx0) * share, by1), radius=px(5), fill=fill, outline=INK, width=px(2))
 
@@ -211,7 +217,7 @@ class Overlay:
         except Exception:
             pass
         self.state, self.busy = "nohub", False
-        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False, "count": 0}
+        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False, "count": 0, "cool": 0.0, "cool_s": 0}
         self._was_slapping, self._drawn, self._moved = False, None, False
         r = self.root = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96.0)
@@ -283,6 +289,9 @@ class Overlay:
                 self.d["sweets"] = s["treat"]["given"]
                 self.d["streak"] = round(s["treat"]["streak"] / max(s["treat"]["need"], 0.1), 2)
                 self.d["writing"] = bool(s["inputs"].get("writing"))
+                wait = s["treat"].get("wait", 0.0)
+                self.d["cool"] = round(min(1.0, wait / max(s["treat"].get("cooldown") or 10.0, 0.1)), 2)
+                self.d["cool_s"] = math.ceil(wait)
                 timers = {k: s["timers"].get(k, 0.0) for k in ("away", "down", "closed")}
                 why = max(timers, key=timers.get)
                 self.d["danger"], self.d["why"] = round(timers[why], 2), why if timers[why] > 0 else ""
