@@ -166,6 +166,13 @@ class Eyes:
         if len(s) < 5:
             return
         base = {k: sorted(x[k] for x in s)[len(s) // 2] for k in s[0]}
+        # the pose has to be one steady look: if the head or eyes travelled during the 2 s (still turning back from
+        # pressing a button, say), the middle of it is not "looking at the lecture"
+        spread = lambda k: (lambda v: v[int(len(v) * 0.9)] - v[int(len(v) * 0.1)])(sorted(x[k] for x in s))
+        if spread("yaw") > 8 or spread("pitch") > 8 or spread("side") > 0.3:
+            print("[eyes] you were still moving; calibrating again (keep looking at the lecture)")
+            self.calibrate()
+            return
         if base["look_down"] > 0.5 or base["blink"] > 0.4 or abs(base["yaw"]) > 25:
             print("[eyes] that wasn't someone looking at the screen (eyes down/shut or head turned); calibrating again")
             self.calibrate()

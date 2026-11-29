@@ -22,8 +22,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 BASE = f"http://127.0.0.1:{PORT}/api/"
 FACES = Path(__file__).parent / "static" / "m"
-SETTLE = 1.0        # after pressing START: time to get your eyes back on the lecture
-CALIBRATE = 2.3     # then the hub measures your "watching" pose for 2 s
+SETTLE = 3           # after pressing START: a 3-2-1 countdown to get your eyes off this button and onto the lecture
+CALIBRATE = 2.3      # then the hub measures your "watching" pose for 2 s (longer if you were still moving)
 
 # ---------- the look ----------
 # A sticker: cream card, thick ink outline, hard offset shadow. The colours are mum's: the ink and lilac of her
@@ -102,6 +102,7 @@ def face(mood, size):
 LOOK = {  # state -> (mum's mood, accent, card colour, tag, headline, button)
     "off": ("neutral", JADE, CREAM, "PAUSED", "Auntie's on a break", "play"),
     "starting": ("neutral", MARIGOLD, CREAM, "GET READY", "Eyes on the lecture", "wait"),
+    "learning": ("neutral", MARIGOLD, CREAM, "HOLD STILL", "Keep looking…", "wait"),
     "on": ("suspicious", CHILLI, CREAM, "LIVE", "Auntie is watching", "stop"),
     "slap": ("shouting", CHILLI, CHILLI, "OUCH", "SLAP!", "stop"),
     "treat": ("proud", JADE, JADE, "LOCKED IN", "Have a sweet", "stop"),
@@ -191,6 +192,10 @@ def render(state, d, t, k=1.0):
         elif button == "stop":
             s = 9
             g.rounded_rectangle(box(BX - s, BY - s, BX + s, BY + s), radius=px(2.5), fill=INK)
+        elif d.get("count"):                             # 3, 2, 1
+            num = str(d["count"])
+            nf = font(px(30), "big")
+            g.text((px(BX) - g.textlength(num, font=nf) / 2, px(BY - 19)), num, font=nf, fill=INK)
         else:                                            # three dots, one bigger in turn
             for n in range(3):
                 rr = 4.2 if int(t * 4) % 3 == n else 2.8
@@ -206,7 +211,7 @@ class Overlay:
         except Exception:
             pass
         self.state, self.busy = "nohub", False
-        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False}
+        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": "", "writing": False, "count": 0}
         self._was_slapping, self._drawn, self._moved = False, None, False
         r = self.root = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96.0)
@@ -299,15 +304,23 @@ class Overlay:
 
     def _start(self):
         try:
-            time.sleep(SETTLE)
-            api("cal_eyes")              # the pose you hold now becomes "watching the lecture"
+            for n in range(SETTLE, 0, -1):       # 3, 2, 1: time to look away from this button and at the lecture
+                self.d["count"] = n
+                time.sleep(1)
+            self.d["count"], self.state = 0, "learning"
+            api("cal_eyes")                      # the pose you hold now becomes "watching the lecture"
             time.sleep(CALIBRATE)
+            for _ in range(40):                  # it starts again by itself if you were still moving: wait for it
+                s = api("status")
+                if s is None or not s["eyes"]["calibrating"] or not s["eyes"]["running"]:
+                    break
+                time.sleep(0.25)
             self.state = "on" if api("arm?on=1") else "nohub"
         finally:
-            self.busy = False
+            self.d["count"], self.busy = 0, False
 
     def _show(self):
-        moving = self.state in ("on", "starting")
+        moving = self.state in ("on", "starting", "learning")
         what = (self.state, tuple(sorted(self.d.items())), int(time.time() * 4) if moving else 0)
         if what != self._drawn:
             self._drawn = what
