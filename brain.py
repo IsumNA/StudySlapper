@@ -63,7 +63,7 @@ async def fire(name, slaps=0):
         treat(treats)
     if line or slaps:
         S["said"], S["slaps"] = (TEXT[line] if line else None), slaps
-        S["motor_until"] = now + slaps * 0.72 + 1.0 if slaps else 0.0   # real swing is 0.72 s per slap (2 x SWING_MS on the Pico); +1 s so you can see it
+        S["motor_until"] = now + slaps * 0.77 + 1.0 if slaps else 0.0   # real swing is 0.77 s per slap (2 x SWING_MS on the Pico); +1 s so you can see it
         S["log"] = ([{"t": time.strftime("%H:%M:%S"), "event": name, "said": S["said"], "slaps": slaps}] + S["log"])[:8]
     print(f"[brain] {name}" + (f'  MUM: "{TEXT[line]}"' if line else "") + (f"  MOTOR: slap x{slaps}" if slaps else "") + (f"  DISPENSER: treat x{treats}" if treats else ""))
     if slaps:
@@ -163,7 +163,7 @@ async def api(request):
     elif what == "slap":
         n = int(q.get("n", 1))
         hand.slap(n)
-        S["slaps"], S["motor_until"] = n, time.time() + n * 0.72 + 1.0
+        S["slaps"], S["motor_until"] = n, time.time() + n * 0.77 + 1.0
         await send_all(phones, {"slaps": n, "sim": not hand.connected})
     elif what == "treat":
         treat(int(q.get("n", 1)), "test treat")

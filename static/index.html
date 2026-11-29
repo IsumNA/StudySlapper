@@ -245,11 +245,11 @@ function stopVoice() {
 }
 
 // ---------- the slap ----------
-// One smack per swing of the servo, timed to land when the arm does: the arm takes 360 ms to arrive and the smack
-// sits 120 ms into the sound, and each further slap follows 720 ms later (SWING_MS on the Pico, there and back).
+// One smack per swing of the servo, timed to land when the arm does: the arm takes 385 ms to arrive and the smack
+// sits 120 ms into the sound, and each further slap follows 770 ms later (SWING_MS on the Pico, there and back).
 function slapSound(n) {
   for (let i = 0; i < Math.min(n, 5); i++) {
-    const wait = 0.24 + i * 0.72;
+    const wait = 0.265 + i * 0.77;
     if (ctx && ctx.state === "running" && buffers.slap) {
       const s = ctx.createBufferSource(); s.buffer = buffers.slap; s.connect(out); s.start(ctx.currentTime + wait);
     } else if (els.slap) {

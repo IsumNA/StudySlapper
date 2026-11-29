@@ -29,8 +29,10 @@ from machine import I2C, PWM, Pin
 
 SERVO_PIN = 15
 REST_ANGLE = 180    # arm parked at one end of the servo's travel...
-HIT_ANGLE = 0       # ...and it swings the full 180 degrees to the other end. Swap the two to reverse the direction
-SWING_MS = 360      # time allowed for the servo to travel one way (it goes flat out; a bigger swing needs longer)
+HIT_ANGLE = -12     # ...and it swings past the far end: 0 is the normal limit, below 0 asks the servo for a little extra.
+                    # If it buzzes or strains at the end of a slap it has hit its stop: bring this back towards 0.
+SWING_MS = 385      # time allowed for the servo to travel one way (it goes flat out; a bigger swing needs longer)
+PULSE_MIN_NS, PULSE_MAX_NS = 350_000, 2_650_000   # the widest signal any servo is sent (normal range is 0.5 to 2.5 ms)
 
 TREAT_PIN = 14
 TREAT_SERVO_RANGE = 270  # how far the dispenser servo can turn end to end, in real degrees (180, 270 or 360: it is on its label)
@@ -47,8 +49,8 @@ gate = PWM(Pin(TREAT_PIN), freq=50)
 led = Pin("LED", Pin.OUT)
 
 
-def angle(deg, s=servo, turns=180):     # 0..turns degrees -> 0.5..2.5 ms pulse (the slap servo is a 180 degree one)
-    s.duty_ns(500_000 + int(max(0, min(deg, turns)) * 2_000_000 / turns))
+def angle(deg, s=servo, turns=180):     # 0..turns degrees -> 0.5..2.5 ms pulse; a little beyond either end is allowed
+    s.duty_ns(max(PULSE_MIN_NS, min(PULSE_MAX_NS, 500_000 + int(deg * 2_000_000 / turns))))
 
 
 angle(REST_ANGLE)
