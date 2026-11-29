@@ -9,8 +9,8 @@ So we built the StudySlapper: a helmet with an Asian mum on your forehead. She w
 Look away and you get shouted at and slapped. Because what better way to make you focus than being watched and
 shouted at by an Asian mum?
 
-**Meet her:** https://studyslapper.vercel.app (sound on, then tap her). That link is just mum; the eye tracking,
-hand sensor and slapping need the helmet.
+**Meet her:** https://studyslapper.vercel.app. That link is just her face, as the phone on the helmet shows it; the
+eye tracking, hand sensor, her voice and the slapping need the helmet and the laptop.
 
 Built at Cam Hack. Setup and tuning: [docs/SETUP.md](docs/SETUP.md).
 

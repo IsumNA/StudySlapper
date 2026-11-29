@@ -1,45 +1,75 @@
-"""Builds web_demo/: a copy of mum's phone page that works on its own, with no laptop hub behind it,
-so it can be put on the web (e.g. Vercel) as a shareable demo. Tapping mum stands in for the sensors: no buttons on screen.
-Run:  python make_web_demo.py     then deploy the web_demo folder."""
+"""Builds web_demo/: auntie's face on its own, for the phone on the helmet when it can't reach the laptop
+(and as a link anyone can open). It is one looping video and nothing else: no loading screen, no hub, no sound.
+It starts playing by itself; a tap makes it full screen and keeps the phone awake.
+
+Run:  python make_web_demo.py     then deploy the web_demo folder (npx vercel deploy --prod from inside it).
+"""
 import shutil
 from pathlib import Path
 
 HERE = Path(__file__).parent
 SRC, OUT = HERE / "static", HERE / "web_demo"
 
-for sub in ("m", "audio"):
+for sub in ("m", "audio"):                       # start clean, but keep the deploy settings (.vercel)
+    shutil.rmtree(OUT / sub, ignore_errors=True)
     (OUT / sub).mkdir(parents=True, exist_ok=True)
-for f in list((SRC / "m").glob("*.mp4")) + [SRC / "m" / "neutral.jpg", SRC / "m" / "match.json", SRC / "m" / "face.json"]:
+for f in (SRC / "m" / "neutral.mp4", SRC / "m" / "neutral.jpg"):
     shutil.copy2(f, OUT / "m" / f.name)
-for f in list((SRC / "audio").glob("*.mp3")) + [SRC / "audio" / "awake.mp4"]:
-    shutil.copy2(f, OUT / "audio" / f.name)
+shutil.copy2(SRC / "audio" / "awake.mp4", OUT / "audio" / "awake.mp4")
 
-page = (SRC / "index.html").read_text(encoding="utf-8")
+(OUT / "index.html").write_text("""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>StudySlapper Auntie</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+  /* her still picture sits behind the video, so she is on screen before the video has loaded */
+  #auntie, body { background: #000 url(m/neutral.jpg) center / contain no-repeat; }
+  #auntie { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  /* phone on its side: her face fills the whole width (eyebrows to mouth). The 43% picks which strip is kept. */
+  @media (orientation: landscape) {
+    #auntie, body { background-size: cover; background-position: center 43%; }
+    #auntie { object-fit: cover; object-position: center 43%; }
+  }
+</style>
+</head>
+<body>
+<video id="auntie" src="m/neutral.mp4" poster="m/neutral.jpg" autoplay loop muted playsinline webkit-playsinline disablepictureinpicture preload="auto"></video>
+<script>
+// Auntie plays by herself: a muted video is allowed to start without a tap, on every phone.
+const v = document.getElementById("auntie");
+v.muted = true;
+const go = () => v.play().catch(() => {});
+go();
+v.addEventListener("canplay", go);
+// phones pause video on their own (notification, screen dim, tab switch): keep her going
+setInterval(() => { if (v.paused && !document.hidden) go(); }, 1000);
 
-
-def swap(old, new):
-    global page
-    assert page.count(old) == 1, old[:60]
-    page = page.replace(old, new)
-
-
-# no laptop to connect to, and no buttons on screen: each tap on mum sets off her next reaction, in turn.
-# Never show the red "link down" dot.
-swap("  connect();\n  wakeLock();", """  const acts = [["look_away", 1], ["stop_writing", 1], ["asleep", 2], ["lock_in", 1], ["writing", 0], ["look_away", 1], ["ok", 0]];
-  let act = 0;
-  setTimeout(() => document.addEventListener("click", () => {
-    const [name, slaps] = acts[act++ % acts.length];
-    trigger(name); if (slaps) slapSound(slaps);
-  }), 0);
-  wakeLock();""")
-swap("  #status.ok { display: none; }", "  #status, #status.ok { display: none; }")
-swap("<small>turn the phone's volume up and silent mode off<br>long-press anywhere later for test buttons</small>",
-     "<small>StudySlapper demo. Turn your sound on.<br>The real one watches you through a webcam and a sensor on your writing hand; "
-     "here, tap her to set her off.</small>")
-swap("""for (const name of Object.keys(EVENTS)) {
-  const b = document.createElement("button"); b.textContent = name; b.onclick = () => trigger(name); test.appendChild(b);
-}""", "")
-swap("""document.addEventListener("touchstart", () => { press = setTimeout(() => document.body.classList.toggle("testing"), 800); });""", "")
-(OUT / "index.html").write_text(page, encoding="utf-8")
-size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file() and ".vercel" not in f.parts)
-print(f"web_demo ready: {sum(1 for f in OUT.rglob('*') if f.is_file() and '.vercel' not in f.parts)} files, {size / 1e6:.1f} MB")
+// Keep the screen on. The proper way (a wake lock) and, for phones without it, a tiny clip with a silent sound
+// track playing in a corner. Both need one tap, which also makes her full screen.
+let awake = null;
+async function stayAwake() {
+  go();
+  try { await navigator.wakeLock?.request("screen"); } catch {}
+  if (!awake) {
+    awake = document.createElement("video");
+    awake.src = "audio/awake.mp4"; awake.loop = true; awake.playsInline = true; awake.setAttribute("playsinline", "");
+    awake.style.cssText = "position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none";
+    document.body.appendChild(awake);
+  }
+  awake.play().catch(() => {});
+}
+document.addEventListener("click", () => {
+  stayAwake();
+  try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch {}
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { go(); if (awake) stayAwake(); } });
+</script>
+</body>
+</html>
+""", encoding="utf-8")
+files = [f for f in OUT.rglob("*") if f.is_file() and ".vercel" not in f.parts and not f.name.startswith(".")]
+print(f"web_demo ready: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
