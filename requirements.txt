@@ -3,3 +3,4 @@ pyserial
 bleak
 opencv-python
 mediapipe
+pillow

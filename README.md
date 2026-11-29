@@ -151,10 +151,14 @@ servo moves in sub-degree steps every 20 ms to turn gently, with the servo's rea
 ### 8. Built to survive a live demo
 
 - The dashboard shows what every sensor believes, with the live number next to the threshold that triggers it.
+- A floating always-on-top card (`python brain.py --overlay`) starts and stops it from on top of a full-screen
+  lecture, re-calibrates to your pose on every start, and shows mum's mood, slaps, sweets and your focus streak.
 - Every part can be faked or run alone (`--no-cam`, `--no-pico`, simulated inputs, fire-by-hand buttons).
 - The hub detects a frozen camera and stops acting on a stale picture; a busy or stuck Pico can never stall the
   decision loop; lost Bluetooth and serial links reconnect by themselves.
 - If the phone is reached through a public tunnel, a guard exposes only mum's page, never the webcam or controls.
+
+<img src="docs/overlay.png" width="340" alt="The demo overlay in each state: paused, calibrating, watching, slap, sweet">
 
 ## Run it
 
