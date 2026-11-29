@@ -75,7 +75,7 @@ The hand one is saved to `calib.json` and reused. The eye one is redone every ru
 | Not writing, eyes on lecture | any time | neutral |
 | Not writing, looking away or no face | 1.5 s | slap, "stupid" / "focus" |
 | Not writing, head or eyes down | 2 s | slap, "taking notes or wha" |
-| Not writing, eyes closed, head level | 1.5 s | 2 slaps, "wake up" |
+| Not writing, eyes closed, head level | 1.5 s | slap, "wake up" |
 After a slap: 4 s cooldown, then it can fire again.
 
 Treat rules (`TREAT_*` in `config.py`): blinks and glances under 1 s don't touch the streak; drifting off for longer drains it three times as fast as you earned it; a slap wipes it; no camera means no treats. The dashboard shows the streak bar and has a **Test treat** button.

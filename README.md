@@ -19,7 +19,7 @@ Built at Cam Hack. Setup and tuning: [docs/SETUP.md](docs/SETUP.md).
 | You | For | Mum |
 |---|---|---|
 | Look away from the lecture | 1.5 s | "What you doing, stupid?" / "Focus lah!" and a slap |
-| Fall asleep | 1.5 s | "Wake up lah!" and two slaps |
+| Fall asleep | 1.5 s | "Wake up lah!" and a slap |
 | Look down and take notes | as long as you like | leaves you alone. She's proud |
 | Look down but stop writing | 2 s | "You taking notes or wha?" and a slap |
 | Lock in | 8 s | proud, and she dispenses a sweet |

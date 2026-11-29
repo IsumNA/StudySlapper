@@ -55,7 +55,7 @@
     <p>Mum: <span class="mood" id="mood">–</span> <small id="cool"></small></p>
     <div class="row"><span>Looking away</span><small>→ "focus lah"</small></div><div class="bar" id="b-away"><i></i></div>
     <div class="row"><span>Head down, not writing</span><small>→ "taking notes or wha"</small></div><div class="bar" id="b-down"><i></i></div>
-    <div class="row"><span>Eyes closed</span><small>→ "wake up" ×2</small></div><div class="bar" id="b-closed"><i></i></div>
+    <div class="row"><span>Eyes closed</span><small>→ "wake up"</small></div><div class="bar" id="b-closed"><i></i></div>
     <div class="row"><span>Locked in <b id="streak"></b></span><small id="treatinfo">→ sweet</small></div><div class="bar good" id="b-treat"><i></i></div>
     <p class="dim" id="conn"></p>
     <button id="arm" onclick="api('arm?on=' + (armed ? 0 : 1))">Pause auto</button>
@@ -87,7 +87,7 @@
     <h2 style="margin-top:14px">Fire by hand (backup for the demo)</h2>
     <button class="red" onclick="ev('look_away',1)">Look away</button>
     <button class="red" onclick="ev('stop_writing',1)">Stop writing</button>
-    <button class="red" onclick="ev('asleep',2)">Asleep</button>
+    <button class="red" onclick="ev('asleep',1)">Asleep</button>
     <button class="red" onclick="ev('lock_in',1)">Lock in</button>
     <button class="ghost" onclick="ev('writing',0)">Proud</button>
     <button class="ghost" onclick="ev('treat',0)">Treat</button>

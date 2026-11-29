@@ -23,7 +23,7 @@ And what better way to make you focus than being watched and shouted at by an As
 helmet too, on a phone on your forehead.
 
 - **Look away:** "What you doing, stupid?" Slap.
-- **Fall asleep:** "Wake up lah!" Two slaps.
+- **Fall asleep:** "Wake up lah!" Slap.
 - **"But what if I'm looking away because I'm taking notes?"** There's a motion sensor on your writing hand.
   If it detects writing, it overrides the slap.
 - **But if you stop writing...** "You taking notes or wha?" Slap.

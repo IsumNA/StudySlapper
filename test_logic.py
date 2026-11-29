@@ -21,7 +21,7 @@ print(demo)
 names = [e[1] for e in demo]
 assert names == ["look_away", "ok", "writing", "ok", "stop_writing", "ok", "asleep", "ok"], names   # and no treats: never 8 s clean
 assert abs(demo[0][0] - 5.0 - C.AWAY_LIMIT) < 0.3 and demo[0][2] == 1   # 5 s fine, then the away limit
-assert [e for e in demo if e[1] == "asleep"][0][2] == 2
+assert [e for e in demo if e[1] == "asleep"][0][2] == C.SLAPS["asleep"]
 # blinks never trigger; writing with 'eyes closed'+'away' (looking at page) never triggers
 assert run([(0.3, dict(closed=True)), (2, {})] * 3) == []
 assert [e[1] for e in run([(6, dict(down=True, closed=True, away=True, writing=True))])] == ["writing"]

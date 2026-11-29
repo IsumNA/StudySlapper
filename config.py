@@ -45,7 +45,7 @@ SLAP_SOUND_AT = 0.0   # seconds into the clip that the slap sound starts. 0 = st
 SLAP_SERVO_DELAY = 0.0  # hold the servo back this long after the sound starts, for when the sound can't come any earlier
 
 # --- slaps per event ---
-SLAPS = {"look_away": 1, "stop_writing": 1, "asleep": 2}
+SLAPS = {"look_away": 1, "stop_writing": 1, "asleep": 1}
 
 # --- the treat dispenser (second servo): mum's reward for locking in ---
 TREAT_AFTER = 8.0     # seconds of unbroken focus (eyes on the lecture, or writing) for the first sweet. 0 = dispenser off
