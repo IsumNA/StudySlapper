@@ -25,11 +25,15 @@ FACES = Path(__file__).parent / "static" / "m"
 SETTLE = 1.0        # after pressing START: time to get your eyes back on the lecture
 CALIBRATE = 2.3     # then the hub measures your "watching" pose for 2 s
 
-W, H = 340, 104     # card size before screen scaling
-KEY = (1, 1, 1)     # this exact colour is see-through (the corners outside the rounded card)
-INK, CARD, EDGE, DIM = (243, 236, 228), (22, 18, 16), (58, 50, 44), (150, 138, 126)
-GREEN, RED, AMBER, GREY = (52, 168, 105), (226, 62, 50), (236, 170, 50), (90, 80, 72)
-
+# ---------- the look ----------
+# A sticker: cream card, thick ink outline, hard offset shadow. The colours are mum's: the ink and lilac of her
+# floral blouse, chilli for a slap, jade for a sweet, marigold while she makes up her mind.
+W, H = 372, 120     # whole window before screen scaling (the card plus its shadow)
+CARD_BOX = (3, 3, W - 9, H - 9)
+BX, BY, BR = W - 57, (H - 6) / 2, 27      # the round button
+KEY = (1, 1, 1)     # this exact colour is see-through (outside the rounded card)
+CREAM, PAPER, INK = (255, 243, 222), (240, 224, 196), (27, 21, 48)
+CHILLI, JADE, MARIGOLD, LILAC = (240, 67, 58), (25, 195, 125), (255, 182, 39), (183, 156, 255)
 
 def api(path):
     """Ask the hub something. Returns its status, or None if the hub isn't running."""
@@ -40,13 +44,37 @@ def api(path):
         return None
 
 
-def font(size, bold=True):
-    for name in (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf")):
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            pass
-    return ImageFont.load_default()
+
+_fonts = {}
+
+
+def font(size, style="body"):
+    """Bahnschrift (the DIN road-sign face) for labels, Gill Sans Ultra Bold Condensed for the big line."""
+    key = (int(size), style)
+    if key not in _fonts:
+        choices = {"big": [("GILLUBCD.TTF", None), ("bahnschrift.ttf", b"Bold Condensed"), ("impact.ttf", None), ("arialbd.ttf", None)],
+                   "label": [("bahnschrift.ttf", b"Bold Condensed"), ("arialbd.ttf", None), ("DejaVuSans-Bold.ttf", None)],
+                   "body": [("bahnschrift.ttf", b"SemiBold SemiCondensed"), ("arial.ttf", None), ("DejaVuSans.ttf", None)]}[style]
+        f = None
+        for name, variation in choices:
+            try:
+                f = ImageFont.truetype(name, int(size))
+                if variation:
+                    f.set_variation_by_name(variation)
+                break
+            except Exception:
+                f = None
+        _fonts[key] = f or ImageFont.load_default()
+    return _fonts[key]
+
+
+def spaced(g, xy, text, f, fill, gap):
+    """Text with wider letter spacing. Returns where it ends."""
+    x, y = xy
+    for ch in text:
+        g.text((x, y), ch, font=f, fill=fill)
+        x += g.textlength(ch, font=f) + gap
+    return x - gap
 
 
 _faces = {}
@@ -63,7 +91,7 @@ def face(mood, size):
             left, top = (w - side) // 2, int(h * 0.385 - side / 2)       # her head sits a little above the middle
             im = im.crop((left, top, left + side, top + side)).resize((size, size), Image.LANCZOS)
         except OSError:
-            im = Image.new("RGB", (size, size), EDGE)
+            im = Image.new("RGB", (size, size), PAPER)
         mask = Image.new("L", (size * 2, size * 2), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, size * 2 - 1, size * 2 - 1), fill=255)
         im.putalpha(mask.resize((size, size), Image.LANCZOS))
@@ -71,69 +99,85 @@ def face(mood, size):
     return _faces[key]
 
 
-LOOK = {  # state -> (mum's mood, colour, headline, button)
-    "off": ("neutral", GREEN, "Paused", "play"),
-    "starting": ("neutral", AMBER, "Eyes on the lecture", "wait"),
-    "on": ("suspicious", RED, "Mum is watching", "stop"),
-    "slap": ("shouting", RED, "SLAP!", "stop"),
-    "treat": ("proud", GREEN, "Have a sweet", "stop"),
-    "nohub": ("neutral", GREY, "Hub not running", "none"),
+LOOK = {  # state -> (mum's mood, accent, card colour, tag, headline, button)
+    "off": ("neutral", JADE, CREAM, "PAUSED", "Mum's on a break", "play"),
+    "starting": ("neutral", MARIGOLD, CREAM, "GET READY", "Eyes on the lecture", "wait"),
+    "on": ("suspicious", CHILLI, CREAM, "LIVE", "Mum is watching", "stop"),
+    "slap": ("shouting", CHILLI, CHILLI, "OUCH", "SLAP!", "stop"),
+    "treat": ("proud", JADE, JADE, "LOCKED IN", "Have a sweet", "stop"),
+    "nohub": ("neutral", PAPER, CREAM, "OFFLINE", "Hub not running", "none"),
 }
 
 
 def render(state, d, t, k=1.0):
-    """Draw the whole card. d = numbers from the hub, t = seconds (for the pulse), k = screen scale."""
-    mood, colour, headline, button = LOOK.get(state, LOOK["nohub"])
+    """Draw the whole card. d = numbers from the hub, t = seconds (for the blinking), k = screen scale."""
+    mood, accent, card, tag, headline, button = LOOK.get(state, LOOK["nohub"])
     z = 2 * k                                            # drawn at double size, then shrunk: smooth edges
     px = lambda v: int(round(v * z))
+    box = lambda x0, y0, x1, y1: (px(x0), px(y0), px(x1), px(y1))
     im = Image.new("RGB", (px(W), px(H)), KEY)
     g = ImageDraw.Draw(im, "RGBA")
-    g.rounded_rectangle((0, 0, px(W) - 1, px(H) - 1), radius=px(26), fill=CARD, outline=EDGE, width=px(1.5))
+    x0, y0, x1, y1 = CARD_BOX
+    line = px(2.6)
+    g.rounded_rectangle(box(x0 + 6, y0 + 6, x1 + 6, y1 + 6), radius=px(24), fill=INK)                 # hard shadow
+    g.rounded_rectangle(box(x0, y0, x1, y1), radius=px(24), fill=card, outline=INK, width=line)
+    loud = card != CREAM                                 # the whole card changes colour for a slap or a sweet
 
-    # mum, in a ring that glows in the state's colour (and breathes while she is watching)
-    cx, cy, r = px(52), px(H / 2), px(34)
-    pulse = 0.5 + 0.5 * math.sin(t * 3.2) if state in ("on", "starting") else 1.0 if state in ("slap", "treat") else 0.0
-    for i in range(6, 0, -1):
-        g.ellipse((cx - r - px(2 + i * 1.6), cy - r - px(2 + i * 1.6), cx + r + px(2 + i * 1.6), cy + r + px(2 + i * 1.6)),
-                  fill=colour + (int(8 + 26 * pulse * (7 - i) / 6),))
-    g.ellipse((cx - r - px(4), cy - r - px(4), cx + r + px(4), cy + r + px(4)), fill=colour)
-    g.ellipse((cx - r - px(1.5), cy - r - px(1.5), cx + r + px(1.5), cy + r + px(1.5)), fill=CARD)
-    f = face(mood, r * 2)
-    im.paste(f, (cx - r, cy - r), f)
+    # mum: a photo sticker with a coloured disc peeking out behind it
+    cx, cy, r = 57, BY, 37
+    g.ellipse(box(cx - r + 5, cy - r + 5, cx + r + 5, cy + r + 5), fill=INK)
+    g.ellipse(box(cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3), fill=CREAM if loud else accent, outline=INK, width=line)
+    f = face(mood, px(r * 2 - 8))
+    im.paste(f, (px(cx) - f.width // 2, px(cy) - f.height // 2), f)
     g = ImageDraw.Draw(im, "RGBA")
+    g.ellipse(box(cx - r + 4, cy - r + 4, cx + r - 4, cy + r - 4), outline=INK, width=px(2))
 
-    # wordmark, headline, numbers
-    x = px(102)
-    g.text((x, px(15)), "STUDY", font=font(px(11.5)), fill=DIM)
-    g.text((x + g.textlength("STUDY", font=font(px(11.5))) + px(1), px(15)), "SLAPPER", font=font(px(11.5)), fill=colour if state != "nohub" else DIM)
-    size = 17.0                                          # the headline shrinks to fit beside the button
-    while size > 11 and g.textlength(headline, font=font(px(size))) > px(W - 92) - x:
+    # wordmark and the state tag
+    x = 108
+    end = spaced(g, (px(x), px(15)), "STUDY", font(px(13), "label"), INK, px(1.4))
+    end = spaced(g, (end + px(1.4), px(15)), "SLAPPER", font(px(13), "label"), CREAM if loud else CHILLI, px(1.4))
+    tf = font(px(10.5), "label")
+    tw = sum(g.textlength(c, font=tf) + px(1.2) for c in tag) - px(1.2)
+    blink = state == "on" and int(t * 2) % 2 == 0
+    dot = px(11) if state in ("on", "slap") else 0
+    tx0 = end + px(8)
+    g.rounded_rectangle((tx0, px(13.5), tx0 + tw + dot + px(14), px(30.5)), radius=px(8.5), fill=INK)
+    if dot:
+        g.ellipse((tx0 + px(7), px(18.5), tx0 + px(14), px(25.5)), fill=CHILLI if (blink or state == "slap") and not loud else CREAM if loud else (120, 60, 70))
+    spaced(g, (tx0 + px(7) + dot, px(16)), tag, tf, CREAM, px(1.2))
+
+    # the big line shrinks to fit beside the button
+    size = 25.0
+    room = px(BX - BR - 10) - px(x)
+    while size > 13 and g.textlength(headline, font=font(px(size), "big")) > room:
         size -= 0.5
-    g.text((x, px(31 + (17 - size) * 0.6)), headline, font=font(px(size)), fill=INK)
-    note = d.get("note") or f"{d.get('slaps', 0)} slap{'s' * (d.get('slaps', 0) != 1)}  ·  {d.get('sweets', 0)} sweet{'s' * (d.get('sweets', 0) != 1)}"
-    g.text((x, px(57)), "python brain.py" if state == "nohub" else note, font=font(px(11.5), bold=False), fill=DIM)
-    # progress to the next sweet
-    bar = (x, px(80), px(W - 92), px(86))
-    g.rounded_rectangle(bar, radius=px(3), fill=EDGE)
-    share = max(0.0, min(1.0, d.get("streak", 0.0))) if state in ("on", "slap", "treat") else 0.0
-    if share > 0.02:
-        g.rounded_rectangle((bar[0], bar[1], bar[0] + int((bar[2] - bar[0]) * share), bar[3]), radius=px(3), fill=GREEN)
+    g.text((px(x), px(35 + (25 - size) * 0.55)), headline, font=font(px(size), "big"), fill=INK)
 
-    # the button
-    bx, by, br = px(W - 50), px(H / 2), px(28)
+    slaps, sweets = d.get("slaps", 0), d.get("sweets", 0)
+    note = d.get("note") or f"{slaps} slap{'s' * (slaps != 1)}   /   {sweets} sweet{'s' * (sweets != 1)}"
+    g.text((px(x), px(66)), "run  python brain.py" if state == "nohub" else note, font=font(px(12.5), "body"), fill=INK + (200,))
+
+    # progress to the next sweet: a chunky outlined bar
+    bx0, bx1, by0, by1 = x, BX - BR - 12, 88, 98
+    g.rounded_rectangle(box(bx0, by0, bx1, by1), radius=px(5), fill=CREAM if loud else PAPER, outline=INK, width=px(2))
+    share = max(0.0, min(1.0, d.get("streak", 0.0))) if state in ("on", "slap", "treat") else 0.0
+    if share > 0.06:
+        g.rounded_rectangle(box(bx0, by0, bx0 + (bx1 - bx0) * share, by1), radius=px(5), fill=INK if loud else JADE, outline=INK, width=px(2))
+
+    # the button: same sticker treatment
     if button != "none":
-        g.ellipse((bx - br, by - br, bx + br, by + br), fill=colour)
-        g.ellipse((bx - br, by - br, bx + br, by + br), outline=(255, 255, 255, 40), width=px(1.5))
+        g.ellipse(box(BX - BR + 4, BY - BR + 5, BX + BR + 4, BY + BR + 5), fill=INK)
+        g.ellipse(box(BX - BR, BY - BR, BX + BR, BY + BR), fill=CREAM if loud else accent, outline=INK, width=line)
         if button == "play":
-            s = px(11)
-            g.polygon([(bx - s * 0.7, by - s), (bx - s * 0.7, by + s), (bx + s, by)], fill=(255, 255, 255))
+            s = 11
+            g.polygon([(px(BX - s * 0.62), px(BY - s)), (px(BX - s * 0.62), px(BY + s)), (px(BX + s * 1.05), px(BY))], fill=INK)
         elif button == "stop":
-            s = px(9)
-            g.rounded_rectangle((bx - s, by - s, bx + s, by + s), radius=px(2.5), fill=(255, 255, 255))
-        else:                                            # three dots, one lit in turn
-            for i in range(3):
-                lit = int(t * 4) % 3 == i
-                g.ellipse((bx + px((i - 1) * 11 - 3), by - px(3), bx + px((i - 1) * 11 + 3), by + px(3)), fill=(255, 255, 255, 255 if lit else 110))
+            s = 9
+            g.rounded_rectangle(box(BX - s, BY - s, BX + s, BY + s), radius=px(2.5), fill=INK)
+        else:                                            # three dots, one bigger in turn
+            for n in range(3):
+                rr = 4.2 if int(t * 4) % 3 == n else 2.8
+                g.ellipse(box(BX + (n - 1) * 11 - rr, BY - rr, BX + (n - 1) * 11 + rr, BY + rr), fill=INK)
     return im.resize((int(round(W * k)), int(round(H * k))), Image.LANCZOS)
 
 
@@ -199,7 +243,7 @@ class Overlay:
             self.root.geometry(f"+{e.x_root - self._at[0]}+{e.y_root - self._at[1]}")
 
     def _up(self, e):
-        on_button = math.hypot(e.x - (W - 50) * self.k, e.y - H / 2 * self.k) <= 32 * self.k
+        on_button = math.hypot(e.x - BX * self.k, e.y - BY * self.k) <= (BR + 5) * self.k
         if not self._moved and on_button:
             self.press()
 
@@ -243,12 +287,12 @@ class Overlay:
 
     def _show(self):
         moving = self.state in ("on", "starting")
-        what = (self.state, tuple(sorted(self.d.items())), round(time.time() * 12) if moving else 0)
+        what = (self.state, tuple(sorted(self.d.items())), int(time.time() * 4) if moving else 0)
         if what != self._drawn:
             self._drawn = what
             self._img = ImageTk.PhotoImage(render(self.state, self.d, time.time(), self.k))
             self.label.configure(image=self._img)
-        self.root.after(60 if moving else 150, self._show)
+        self.root.after(100, self._show)
 
 
 if __name__ == "__main__":
