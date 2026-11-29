@@ -11,13 +11,14 @@ LOOK_AWAY = 13.0      # looking sideways: head turn plus where the eyes point, a
 EYE_DEG = 40.0        # ...counting eyes fully to one side as this many degrees (higher = small glances count for more)
 YAW_AWAY = 16.0       # head turned sideways when the eyes can't be read (shut or looking down), degrees
 YAW_MAX = 30.0        # head turned this far is away wherever the eyes point
-LOOK_UP = 11.0        # looking up over the screen: head tip plus where the eyes point, added up, in degrees
-EYE_DEG_UP = 30.0     # ...counting eyes fully up (or down) as this many degrees
-PITCH_UP = 18.0       # head tipped up when the eyes can't be read (shut), degrees
+LOOK_UP = 8.0         # looking up over the screen: head tip plus where the eyes point, added up, in degrees (lower = more sensitive)
+EYE_DEG_UP = 40.0     # ...counting eyes fully up (or down) as this many degrees
+PITCH_UP = 14.0       # head tipped up when the eyes can't be read (shut), degrees
 GAZE_AWAY = 0.12      # iris moved sideways inside the eye (fraction of eye width); reading across a screen is ~0.09
-PITCH_DOWN = 12.0     # head tipped down, degrees
-PITCH_DOWN_SOFT = 5.0 # a smaller head tip also counts as "down" if the eyes are looking down too...
-LOOK_DOWN = 0.30      # ...by this much (0..1 eyes-looking-down score)
+LOOK_DOWN_DEG = 9.0   # looking down at the keyboard or desk: head tip plus the eyes dropping, added up, in degrees (lower = more sensitive)
+EYE_DEG_DOWN = 30.0   # ...counting eyes fully down as this many degrees...
+EYE_DOWN_MAX = 6.0    # ...but never more than this many: the head has to tip a little too. (Shut eyes also read as "eyes down",
+                      #    and with a level head that has to stay "asleep", not "looking down".)
 BLINK_CLOSED = 0.30   # eyelids count as lowered when the 0..1 eyelid-shut score rises this much (lower = more sensitive)
 # Lowered eyelids mean asleep OR looking down at the desk, and the two look alike to a webcam. Until you press the two
 # "Teach" buttons on the dashboard, the head decides: head level = asleep, head tipped down = looking down.

@@ -64,8 +64,9 @@ def nearer_closed(d, taught):
 def classify(f, base, taught=None):
     d = {k: f[k] - base[k] for k in f}
     lids = d["blink"] > C.BLINK_CLOSED                    # eyelids lowered: asleep, or just looking down at the desk
-    eyes_down = d["look_down"] > C.LOOK_DOWN
-    head_down = d["pitch"] > C.PITCH_DOWN or (eyes_down and d["pitch"] > C.PITCH_DOWN_SOFT)
+    # looking down = head tip + eyes dropping, the same adding-up as sideways and up. A glance at the keyboard is
+    # mostly eyes and only a few degrees of head, which a head-angle threshold alone was slow to notice.
+    head_down = d["pitch"] + min(C.EYE_DOWN_MAX, C.EYE_DEG_DOWN * max(0.0, d["look_down"])) > C.LOOK_DOWN_DEG
     if taught and "closed" in taught and "down" in taught:
         closed = lids and nearer_closed(d, taught)        # you showed it both: go by which one this looks like
     else:

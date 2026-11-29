@@ -87,7 +87,10 @@ assert c(yaw=-8, side=-0.3)["away"] and c(yaw=8, side=0.3)["away"]       # small
 assert not c(yaw=12, side=-0.3)["away"] and c(yaw=35, side=-0.6)["away"]  # eyes back on the screen is fine, unless the head is right round
 assert not c(blink=0.5, gaze=0.15)["away"]              # closed eyes aren't 'looking away'
 assert c(pitch=-8, up=0.2)["away"] and c(pitch=-13)["away"]            # looking up over the laptop: head a bit, eyes a bit
-assert not c(pitch=-9)["away"] and not c(pitch=-12, look_down=0.25)["away"]   # leaning back with eyes still on the screen is fine
+assert not c(pitch=-6)["away"] and not c(pitch=-12, look_down=0.25)["away"]   # a small tip, or leaning back with eyes still on the screen, is fine
+assert c(pitch=-5, look_down=-0.2)["away"] and c(pitch=-9)["away"]            # eyes lifting off a low screen + a small head tip = over the laptop
+assert c(pitch=6, look_down=0.15)["down"] and c(pitch=10)["down"]             # keyboard glance: a little head, a little eyes
+assert not c(pitch=5)["down"] and not c(pitch=2, look_down=0.3)["down"]       # reading the bottom of the screen is fine
 assert not c(look_down=0.3)["down"]                     # glancing at the keyboard with a level head is fine
 # lowered eyelids: head level = asleep, head tipped down = looking down at the desk
 assert c(blink=0.45, look_down=0.45) == dict(closed=True, down=False, away=False)
