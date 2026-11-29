@@ -109,9 +109,20 @@ LOOK = {  # state -> (mum's mood, accent, card colour, tag, headline, button)
 }
 
 
+WARN = {  # which slap timer is running -> (mum's mood, headline)
+    "away": ("suspicious", "Oi. Look here"),
+    "down": ("suspicious", "Taking notes?"),
+    "closed": ("disappointed", "Are you asleep?"),
+}
+
+
 def render(state, d, t, k=1.0):
     """Draw the whole card. d = numbers from the hub, t = seconds (for the blinking), k = screen scale."""
     mood, accent, card, tag, headline, button = LOOK.get(state, LOOK["nohub"])
+    # about to get slapped: the bar turns red and fills as the timer runs out, like the dashboard's
+    danger = d.get("danger", 0.0) if state == "on" else 0.0
+    if danger > 0.03:
+        mood, headline = WARN.get(d.get("why"), WARN["away"])
     z = 2 * k                                            # drawn at double size, then shrunk: smooth edges
     px = lambda v: int(round(v * z))
     box = lambda x0, y0, x1, y1: (px(x0), px(y0), px(x1), px(y1))
@@ -161,8 +172,11 @@ def render(state, d, t, k=1.0):
     bx0, bx1, by0, by1 = x, BX - BR - 12, 88, 98
     g.rounded_rectangle(box(bx0, by0, bx1, by1), radius=px(5), fill=CREAM if loud else PAPER, outline=INK, width=px(2))
     share = max(0.0, min(1.0, d.get("streak", 0.0))) if state in ("on", "slap", "treat") else 0.0
+    fill = INK if loud else JADE
+    if danger > 0.03:
+        share, fill = min(1.0, danger), CHILLI
     if share > 0.06:
-        g.rounded_rectangle(box(bx0, by0, bx0 + (bx1 - bx0) * share, by1), radius=px(5), fill=INK if loud else JADE, outline=INK, width=px(2))
+        g.rounded_rectangle(box(bx0, by0, bx0 + (bx1 - bx0) * share, by1), radius=px(5), fill=fill, outline=INK, width=px(2))
 
     # the button: same sticker treatment
     if button != "none":
@@ -189,7 +203,7 @@ class Overlay:
         except Exception:
             pass
         self.state, self.busy = "nohub", False
-        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": ""}
+        self.d = {"slaps": 0, "sweets": 0, "streak": 0.0, "note": "", "danger": 0.0, "why": ""}
         self._was_slapping, self._drawn, self._moved = False, None, False
         r = self.root = tk.Tk()
         self.k = max(1.0, r.winfo_fpixels("1i") / 96.0)
@@ -259,12 +273,15 @@ class Overlay:
                     self.d["slaps"] += int(s.get("slaps") or 1)
                 self._was_slapping = slapping
                 self.d["sweets"] = s["treat"]["given"]
-                self.d["streak"] = s["treat"]["streak"] / max(s["treat"]["need"], 0.1)
+                self.d["streak"] = round(s["treat"]["streak"] / max(s["treat"]["need"], 0.1), 2)
+                timers = {k: s["timers"].get(k, 0.0) for k in ("away", "down", "closed")}
+                why = max(timers, key=timers.get)
+                self.d["danger"], self.d["why"] = round(timers[why], 2), why if timers[why] > 0 else ""
                 e = s["eyes"]
                 self.d["note"] = "no camera" if not e["running"] else "camera frozen" if e["stalled"] else "I can't see your face" if not e["face"] else ""
                 if not self.busy:
                     self.state = "off" if not s.get("armed") else "slap" if slapping else "treat" if s.get("treat_on") else "on"
-            time.sleep(0.25)
+            time.sleep(0.1)
 
     def press(self):
         if self.busy or self.state == "nohub":
@@ -292,7 +309,7 @@ class Overlay:
             self._drawn = what
             self._img = ImageTk.PhotoImage(render(self.state, self.d, time.time(), self.k))
             self.label.configure(image=self._img)
-        self.root.after(100, self._show)
+        self.root.after(50, self._show)
 
 
 if __name__ == "__main__":
