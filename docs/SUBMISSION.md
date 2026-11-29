@@ -2,93 +2,96 @@
 
 Ready to paste into the submission form. Sections follow the usual Devpost fields.
 
-**Tagline:** An Asian mum that lives on your forehead and slaps you when you zone out of a lecture.
+**Tagline:** Keeps you and your lecture IN SYNC. By slapping you.
 
-**Links:** Repo: https://github.com/IsumNA/StudySlapper · Try mum: https://studyslapper.vercel.app
+**Links:** Repo: https://github.com/IsumNA/StudySlapper · Meet mum: https://studyslapper.vercel.app
 
 ## Inspiration
 
-You are watching a lecture. Next thing you know five minutes have gone and you are completely out of sync. We
-all know the feeling, and we all know the one person who would never have let it happen. So we put her on a
-helmet.
+We tried to solve a problem probably everyone in the room has had.
+
+How many times have you sat through a lecture on Panopto, then caught yourself rewinding for the tenth time
+because you keep zoning out? Our attention spans are fried.
+
+That's why we built the StudySlapper: to keep you and your lecture in sync.
 
 ## What it does
 
-You wear the helmet. A phone on the front is mum's face, a servo arm is her hand, and a second servo is a sweet
-dispenser.
+It's a helmet. It checks whether you're looking at the lecture, and if you're not, you get a slap.
 
-- Look away from the lecture for 1.5 s: "What you doing, stupid?" and a slap.
-- Look down without writing for 2 s: "You taking notes or wha?" and a slap.
-- Close your eyes for 1.5 s: "Wake up lah!" and two slaps.
-- Look down and actually write: she is proud, and never slaps.
-- Stay locked in for 8 s: she is proud and the dispenser gives you a sweet.
+And what better way to make you focus than being watched and shouted at by an Asian mum? So she's on the
+helmet too, on a phone on your forehead.
 
-A laptop webcam tracks your head, eyes and eyelids. A sensor strapped to your writing hand tells real
-note-taking from just staring at your desk.
+- **Look away:** "What you doing, stupid?" Slap.
+- **Fall asleep:** "Wake up lah!" Two slaps.
+- **"But what if I'm looking away because I'm taking notes?"** There's a motion sensor on your writing hand.
+  If it detects writing, it overrides the slap.
+- **But if you stop writing...** "You taking notes or wha?" Slap.
+- **And it gets better.** Lock in for long enough and she dispenses a sweet.
 
 ## How we built it
 
 Three processors, two wireless links, four programs in three languages.
 
-- **Laptop (Python):** MediaPipe face landmarks at 30 fps give a 3D head pose, eye-direction scores and iris
-  position. We combine head turn and eye turn into one gaze angle, compare everything against the wearer's own
-  calibrated pose, and vote over a 0.8 s window so noise cannot trigger a slap. A pure rules engine turns that
-  into events ten times a second and an asyncio hub sends them out over WebSockets and USB serial.
-- **Writing hand (C++ on a XIAO nRF52840 Sense):** reads the on-board motion sensor over raw I2C and streams
-  the gyroscope at 50 Hz over Bluetooth LE. The laptop scores hand jitter and calibrates a personal threshold
-  between "still" and "writing".
-- **Helmet (MicroPython on a Pico 2 W):** a non-blocking loop that swings the slap servo and creeps the
-  dispenser servo round slowly, so neither ever delays the other.
-- **Mum (JavaScript in the phone's browser):** generated video loops and lip-synced lines, with the voice
-  played through Web Audio as the master clock and each video frame nudged to stay in sync with it.
+- **Eyes (Python on the laptop).** The webcam runs MediaPipe face tracking at 30 fps. We take head angle, eye
+  direction and how shut your eyelids are, add head turn and eye turn into one "where are you looking" angle,
+  and compare it with your own calibrated pose. It votes over the last 0.8 s so one bad frame can't slap you.
+- **Hand (C++ on a XIAO nRF52840 Sense).** Strapped to your writing hand, it reads its motion sensor and sends
+  it over Bluetooth 50 times a second. The laptop turns that into "writing or not" with a threshold calibrated
+  to your own handwriting.
+- **Slap and sweets (MicroPython on a Pico 2 W).** Two servos: the arm that slaps you and the dispenser. The
+  loop never blocks, so a slow sweet never delays a slap.
+- **Mum (JavaScript on the phone).** Generated video clips with lip-synced lines. Her voice is the clock and
+  every video frame is nudged to match it, so her lips stay in sync on any phone or speaker.
+- **Brain (Python).** A rules engine decides ten times a second and tells the phone and the Pico what to do.
 
 ## Challenges we ran into
 
-- **Asleep, reading notes and writing all look identical to a webcam.** Head down, eyelids lowered. We split
-  them with the hand sensor, with head pitch, and with a two-example "teach it" classifier for people who look
-  down using only their eyes.
-- **Eyes versus head.** Head angle alone missed glances; eye direction alone punished people who turned their
-  head but kept watching. Adding the two fixed both. We found the right thresholds by logging every reading to
-  a trace file and reading back the moments it got wrong.
-- **Phones do not want to play video and sound on command.** Autoplay locks, suspended audio engines, speakers
-  that go to sleep and swallow a one-second line, and lip sync that drifts differently on every device.
-- **Generated clips do not cut together.** We precompute look-alike frames between every pair of clips, and
-  measure her face in every frame so each switch lines her up and eases out, with no jump cuts or sudden zooms.
-- **Hardware at 2 a.m.** A servo with more travel than we assumed, two boards fighting over which serial port
-  is which, and a motion sensor that needs its power pin driven hard before it will start.
+- **Asleep, reading your notes and writing all look the same to a webcam.** Head down, eyelids lowered. The
+  hand sensor splits writing from not writing. For asleep versus looking down you can teach it: close your eyes
+  for a few seconds, look at your desk for a few seconds, and it tells them apart from your two examples.
+- **Eyes or head?** Head angle alone missed sneaky glances. Eye direction alone slapped people who turned their
+  head but kept watching. Adding the two fixed both. We found the thresholds by recording what the sensors saw
+  and reading back the moments it got wrong.
+- **Phones really don't want to play sound and video on command.** Autoplay locks, audio that goes to sleep and
+  swallows a one-second line, lip sync that drifts differently on every device.
+- **Generated clips don't cut together.** We precompute look-alike frames between every pair of clips and
+  measure her face in every frame, so she never jump-cuts or suddenly zooms.
+- **Hardware at 3 a.m.** A servo with more travel than we assumed, two boards fighting over the same serial
+  port, and a motion sensor that won't start unless you drive its power pin hard.
 
 ## Accomplishments that we're proud of
 
-- It tells note-taking from zoning out, which was the open question in our original plan.
-- It calibrates itself to whoever sits down in two seconds, and keeps adapting as they slump.
-- The rules are covered by tests that replay the whole demo without any hardware.
-- Every sensor can be faked and every action fired by hand, so the demo survives a dead part.
-- Mum holds a conversation's worth of timing: her lips match her voice and the slap sound lands with the arm.
+- It knows the difference between taking notes and zoning out. That was the open question when we started.
+- It calibrates to whoever sits down in two seconds, and keeps adjusting as you slump.
+- Her lips match her voice, and the slap sound lands when the arm does.
+- The rules have tests that replay the whole demo with no hardware.
+- Everything can be faked or fired by hand, so the demo survives a dead part.
 
 ## What we learned
 
-Sensor fusion beats a better single sensor. Calibrating to the person beats tuning a global threshold.
-Recording what the sensors saw is faster than guessing why something misfired. And browsers on phones are the
-hardest embedded platform in the project.
+Two cheap sensors that agree beat one clever one. Calibrating to the person beats tuning one number for
+everyone. Recording what the sensors saw is faster than guessing. And a phone browser was the hardest embedded
+platform in the project.
 
 ## What's next
 
-Run the eye tracking on the phone so the laptop is not needed, read the lecture audio to know when notes are
-worth taking, and a gentler arm for long lectures.
+Listening to the lecture so she knows when you *should* be taking notes. Eye tracking on the phone, so no
+laptop. And a gentler arm for three-hour lectures.
 
 ## Built with
 
 Python, asyncio, aiohttp, MediaPipe, OpenCV, Bluetooth LE (bleak, ArduinoBLE), MicroPython, Raspberry Pi Pico
 2 W, Seeed XIAO nRF52840 Sense, JavaScript, Web Audio, WebSockets, ffmpeg, ElevenLabs, Vercel.
 
-## How it meets the judging criteria
+## For the judges
 
 Cam Hack's published criteria in 2024 and 2025 were Concept, Creativity, Execution and Presentation.
 
-- **Concept:** one sentence anyone gets, about a problem every student has.
-- **Creativity:** a wearable with a face, a hand and a reward, and an honest attempt at the hard version of the
-  problem (are you really taking notes?) instead of "eyes off screen = bad".
-- **Execution:** computer vision, an IMU wearable over Bluetooth, two microcontrollers, real-time rules with
-  tests, and a synced audio-video character in a phone browser, all working together end to end.
-- **Presentation:** the demo is the story. Zone out, get slapped. Take notes, get left alone. Lock in, get a
-  sweet. A public link lets judges meet mum themselves.
+- **Concept:** everyone in the room has rewound a lecture for the tenth time.
+- **Creativity:** an Asian mum on your forehead with a hand, a voice and a sweet dispenser. And we went after
+  the hard version of the problem (are you actually taking notes?), not just "eyes off screen = bad".
+- **Execution:** computer vision, a Bluetooth wearable, two microcontrollers, a tested real-time rules engine
+  and a lip-synced character in a phone browser, all working together live.
+- **Presentation:** the demo is the pitch. Zone out, get slapped. Take notes, get left alone. Lock in, get a
+  sweet.

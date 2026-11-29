@@ -1,28 +1,32 @@
 # StudySlapper
 
-**An Asian mum that lives on your forehead and slaps you when you zone out of a lecture.**
+**Keeps you and your lecture IN SYNC. By slapping you.**
 
-You wear a helmet. A phone on it is mum's face. A webcam watches your eyes, a sensor on your hand knows if you
-are writing, and a servo arm on the helmet is her hand. Look away, fall asleep or stop taking notes and she
-tells you off and slaps you. Stay locked in and she looks proud and a dispenser drops you a sweet.
+How many times have you sat through a lecture on Panopto, then caught yourself rewinding for the tenth time
+because you keep zoning out? Our attention spans are fried.
 
-**Try her:** https://studyslapper.vercel.app (sound on, tap her). That page is mum on her own; the webcam,
-hand sensor and servos need the hardware.
+So we built the StudySlapper: a helmet with an Asian mum on your forehead. She watches you watch the lecture.
+Look away and you get shouted at and slapped. Because what better way to make you focus than being watched and
+shouted at by an Asian mum?
 
-Built at Cam Hack. Setup and tuning live in [docs/SETUP.md](docs/SETUP.md).
+**Meet her:** https://studyslapper.vercel.app (sound on, then tap her). That link is just mum; the eye tracking,
+hand sensor and slapping need the helmet.
+
+Built at Cam Hack. Setup and tuning: [docs/SETUP.md](docs/SETUP.md).
 
 ## What she does
 
 | You | For | Mum |
 |---|---|---|
-| Look away from the lecture, or leave | 1.5 s | "What you doing, stupid?" / "Focus lah!" + slap |
-| Look down, but your hand isn't writing | 2 s | "You taking notes or wha?" + slap |
-| Close your eyes | 1.5 s | "Wake up lah!" + two slaps |
-| Look down and write | any time | proud. Never slaps: taking notes is the point |
-| Stay locked in | 8 s | proud, and the dispenser turns out a sweet (then a 10 s cooldown) |
+| Look away from the lecture | 1.5 s | "What you doing, stupid?" / "Focus lah!" and a slap |
+| Fall asleep | 1.5 s | "Wake up lah!" and two slaps |
+| Look down and take notes | as long as you like | leaves you alone. She's proud |
+| Look down but stop writing | 2 s | "You taking notes or wha?" and a slap |
+| Lock in | 8 s | proud, and she dispenses a sweet |
 
-The hard part is rows two to four. To a webcam, someone asleep, someone reading their notes and someone
-writing all look the same: head down, eyelids lowered. Telling them apart is most of what this repo is.
+"But what if I'm looking away because I'm taking notes?" That's the whole problem. To a webcam, asleep, reading
+your notes and writing all look the same: head down, eyelids lowered. So there's a motion sensor on your
+writing hand, and writing overrides the slap. Stop writing, and it doesn't.
 
 ## How it fits together
 
