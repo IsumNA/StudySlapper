@@ -173,13 +173,8 @@ async def api(request):
         S["armed"] = q.get("on", "1") == "1"
         logic.__init__()
     elif what == "slap":
-        n = int(q.get("n", 1))
-        S["slaps"], S["motor_until"] = n, time.time() + n * 0.77 + 1.0
-        quiet = C.LAPTOP_AUDIO and sound.ready
-        if quiet:
-            sound.play(None, n)
-        swing(n)
-        await send_all(phones, {"slaps": n, "sim": not hand.connected, "quiet": quiet})
+        # the test button is a full rehearsal of a real slap: auntie's next "look away" line, the slap sound and the arm
+        await fire("look_away", int(q.get("n", 1)))
     elif what == "treat":
         treat(int(q.get("n", 1)), "test treat")
     elif what == "cal_eyes":                    # ?seconds=1&retries=0 for a fixed-length calibration (the overlay's START)
