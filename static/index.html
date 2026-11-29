@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>StudySlapper Mum</title>
+<style>
+  /* mum's still is the page background, so there is never a blank screen behind the videos.
+     The whole picture is always shown (never cropped to fill the screen, which zoomed her right in). */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
+  /* behind her: the same picture, blown up and blurred, so the parts of the screen she doesn't cover aren't black */
+  #backdrop { position: fixed; inset: -60px; background: url(m/neutral.jpg) center / cover no-repeat; filter: blur(34px) brightness(.55); }
+  #faces { position: fixed; inset: 0; overflow: hidden; background: url(m/neutral.jpg) center / contain no-repeat; }
+  /* Phone on its side (the videos are upright): her face fills the whole width of the screen, which crops it to
+     about eyebrows-to-chin. The 43% says which strip of the picture is kept: smaller = higher up her face, bigger = lower. */
+  @media (orientation: landscape) {
+    #faces { background-size: cover; background-position: center 43%; }
+    .face { object-fit: cover !important; object-position: center 43%; }
+  }
+  .face {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; opacity: 0; transition: opacity 240ms ease-in-out; will-change: transform, opacity;
+  }
+  .face.on { opacity: 1; }
+  #start {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #111d; color: #fff; font: 600 24px system-ui, sans-serif; text-align: center; gap: 12px; z-index: 100010; padding: 24px;
+  }
+  #start small { font-weight: 400; font-size: 14px; opacity: .7; }
+  #status { position: fixed; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #c00; z-index: 100005; }
+  #status.ok { display: none; }   /* only visible (red) when the laptop link is down */
+  #test { position: fixed; bottom: 0; left: 0; right: 0; display: none; flex-wrap: wrap; gap: 4px; padding: 6px; z-index: 100006; }
+  #test button { flex: 1 1 30%; padding: 10px 4px; font: 14px system-ui; border: 0; border-radius: 8px; background: #fffc; }
+  body.testing #test { display: flex; }
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<div id="faces"></div>
+<div id="status"></div>
+<div id="start"><span id="startmsg">Loading Mum… 0%</span><small>turn the phone's volume up and silent mode off<br>long-press anywhere later for test buttons</small></div>
+<div id="test"></div>
+
+<script>
+// HOW THIS PAGE WORKS
+// Mum is always a playing video: a looping "mood" clip, swapped for a lip-synced "talk" clip when she speaks.
+// All clips are downloaded into memory before the start tap, so nothing can stall mid-demo.
+// The voice is played separately (audio/<line>.mp3) through Web Audio, which phones can't block once you've tapped.
+// A slap sound (audio/slap.mp3) plays the same way each time the laptop says the servo is swinging.
+// The talk clips themselves are silent. The voice is the clock: every video frame is compared with the sound being
+// heard at that moment and the clip is nudged faster or slower, so her lips match on any phone or speaker.
+
+// Only loops where her mouth stays shut and she stays put. (The "angry" and "shouting" loops are her talking: held
+// as a mood they looked like she was saying things with the sound off. The "suspicious" loop is her leaning right
+// into the camera and back, which looked like a zoom effect.)
+const MOODS = ["neutral", "disappointed", "proud"];
+
+// VOICE LINE -> silent mood she holds after the line; with `then`, she drops into that after `after` ms.
+// Otherwise she holds it until the laptop sends the next mood.
+const LINES = {
+  stupid: { face: "disappointed" },                                  // "What you doing, stupid?"
+  focus:  { face: "disappointed", then: "neutral", after: 1500 },    // "Focus lah!"
+  lockin: { face: "disappointed" },                                  // "Lock in, you dumbass!"
+  notes:  { face: "disappointed", then: "neutral", after: 1500 },    // "You taking notes or wha?"
+  wakeup: { face: "disappointed" },                                  // "Wake up lah!"
+};
+
+// BRAIN EVENT -> which line(s) she can say (picked in rotation), or a silent mood that stays until the next event.
+const EVENTS = {
+  look_away:    { lines: ["stupid", "focus"] },
+  stop_writing: { lines: ["notes"] },
+  asleep:       { lines: ["wakeup"] },
+  lock_in:      { lines: ["lockin"] },
+  writing:      { face: "proud" },
+  treat:        { face: "proud" },                       // a sweet just dropped for locking in
+  ok:           { face: "neutral" },
+  disappointed: { face: "disappointed" },
+};
+for (const l of Object.keys(LINES)) EVENTS[l] = { lines: [l] };   // every line is also its own event: /event/stupid ...
+
+// ---------- videos ----------
+const vids = {};
+for (const name of [...MOODS, ...Object.keys(LINES).map(l => "talk_" + l)]) {
+  const v = document.createElement("video");
+  v.className = "face"; v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+  v.disablePictureInPicture = true;
+  v.loop = MOODS.includes(name);
+  document.getElementById("faces").appendChild(v);
+  vids[name] = v;
+}
+
+let shown = null, wanted = null, z = 1, switchId = 0;
+// Look-alike frames (m/match.json, made by match_frames.py): where to enter a mood loop so it carries on from the
+// frame mum is on right now.
+let MATCH = null;
+fetch("m/match.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { MATCH = j; }).catch(() => {});
+function matchTime(from, to) {
+  const cur = vids[from];
+  if (!MATCH || !cur) return 0;
+  if (MATCH.end[from]) return MATCH.end[from][to] ?? 0;
+  const row = MATCH.mood[from]?.[to];
+  return row ? row[Math.min(row.length - 1, Math.round(cur.currentTime * MATCH.fps))] ?? 0 : 0;
+}
+// Where her face is, and how big, in every frame of every clip (m/face.json, made by face_frames.py).
+let FACE = null;
+fetch("m/face.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { FACE = j; }).catch(() => {});
+function faceAt(name, asShown) {
+  const c = FACE?.[name], v = vids[name];
+  if (!c || !v) return null;
+  const [size, x, y] = c.f[Math.max(0, Math.min(c.f.length - 1, Math.round(v.currentTime * c.fps)))];
+  // from a place in the picture to a place in her window on the screen. Upright phone: the whole picture, fitted
+  // inside. Phone on its side: the picture fills the window's width and is cropped mostly from the bottom.
+  const W = v.offsetWidth, H = v.offsetHeight, vw = v.videoWidth || 720, vh = v.videoHeight || 1280;
+  const side = matchMedia("(orientation: landscape)").matches, k = side ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh);
+  const down = side ? (parseFloat(getComputedStyle(v).objectPosition.split(" ")[1]) || 50) / 100 : 0.5;
+  const f = { size: size * vh * k, x: (W - vw * k) / 2 + x * vw * k, y: (H - vh * k) * down + y * vh * k };
+  if (!asShown) return f;
+  // ...as it is on screen this instant, if this clip is itself still easing back from an earlier switch
+  const m = new DOMMatrix(getComputedStyle(v).transform), o = getComputedStyle(v).transformOrigin.split(" ").map(parseFloat);
+  return { size: f.size * m.a, x: o[0] + (f.x - o[0]) * m.a + m.e, y: o[1] + (f.y - o[1]) * m.d + m.f };
+}
+// No sudden zooms: when one clip takes over from another where she is closer to the camera, the new clip starts
+// enlarged and shifted so her face is exactly where it was, then eases back out to normal, like her leaning back.
+function matchFace(from, to) {
+  const v = vids[to];
+  v.style.transition = "opacity 240ms ease-in-out";
+  v.style.transform = "none";
+  const a = from && from !== to ? faceAt(from, true) : null, b = faceAt(to);
+  if (!a || !b) return;
+  const k = Math.min(1.7, Math.max(1, a.size / b.size));
+  if (k < 1.04) return;
+  // keep the picture covering her window: never slide it far enough to show an edge
+  const W = v.offsetWidth, H = v.offsetHeight;
+  const dx = Math.min(b.x * (k - 1), Math.max(-(W - b.x) * (k - 1), a.x - b.x));
+  const dy = Math.min(b.y * (k - 1), Math.max(-(H - b.y) * (k - 1), a.y - b.y));
+  v.style.transformOrigin = `${b.x}px ${b.y}px`;
+  v.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
+  v.getBoundingClientRect();                             // make the browser take the starting position in
+  v.style.transition = "opacity 240ms ease-in-out, transform 700ms cubic-bezier(.3, 0, .2, 1)";
+  v.style.transform = "none";
+  // belt and braces: whatever the phone does with the animation, she is never left enlarged
+  clearTimeout(v._unzoom);
+  v._unzoom = setTimeout(() => { if (v.style.transform === "none") v.style.transition = "opacity 240ms ease-in-out"; }, 800);
+}
+
+// Bring a clip to the front. The old clip keeps playing underneath until the new one has really drawn a frame,
+// so there is never a frozen or blank moment. onShown fires at that instant (used to start the voice in sync).
+function showFace(name, onShown) {
+  const v = vids[name], id = ++switchId;
+  wanted = name;
+  let done = false;
+  const reveal = () => {
+    if (done || id !== switchId) return;
+    done = true;
+    matchFace(shown, name);
+    v.style.zIndex = ++z;
+    v.classList.add("on");
+    shown = name;
+    setTimeout(() => {
+      if (id !== switchId) return;
+      for (const [n, o] of Object.entries(vids)) if (n !== name) { o.classList.remove("on"); o.pause(); }
+    }, 300);
+    onShown?.(true);
+  };
+  if (!v.loop) { try { v.currentTime = 0; } catch {} }
+  else if (v.paused) { try { v.currentTime = matchTime(shown, name); } catch {} }
+  v.playbackRate = 1;
+  const p = v.play();
+  const onFrame = () => { if (v.seeking && id === switchId) v.requestVideoFrameCallback(onFrame); else reveal(); };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(onFrame);
+  else v.addEventListener("timeupdate", reveal, { once: true });
+  p?.catch(() => {});
+  // clip refuses to start (should not happen): keep showing the current one, but still let the voice play
+  setTimeout(() => { if (!done && id === switchId) { done = true; onShown?.(false); } }, 700);
+}
+// phones sometimes pause video on their own (notification, screen dim): keep mum alive
+setInterval(() => { const v = vids[shown]; if (v && v.paused && !v.ended && !document.hidden) v.play().catch(() => {}); }, 1000);
+
+// ---------- voice ----------
+let ctx = null, out = null, voiceNode = null, voiceEl = null, voiceT0 = 0, voiceId = 0;
+let blocked = false;     // the last line could not be played at all (the phone wants a tap)
+let link = null;         // the connection to the laptop
+// tell the laptop whether this phone can make sound, so the dashboard can warn before the demo instead of after
+function tell() {
+  try { if (link?.readyState === 1) link.send(JSON.stringify({ audio: ctx ? ctx.state : "plain player", blocked })); } catch {}
+}
+const buffers = {}, raw = {}, els = {};
+function playVoice(name) {
+  stopVoice();
+  if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+  const id = ++voiceId;
+  const viaEngine = () => {
+    voiceNode = ctx.createBufferSource(); voiceNode.buffer = buffers[name]; voiceNode.connect(out);
+    voiceT0 = ctx.currentTime + 0.01; voiceNode.start(voiceT0);
+    blocked = false;
+  };
+  const viaPlayer = () => {                              // plain audio player: the backup route
+    if (!els[name]) { blocked = true; tell(); return; }
+    voiceEl = els[name]; voiceEl.currentTime = 0; voiceEl.muted = false;
+    voiceEl.play().then(() => { blocked = false; }).catch(() => { blocked = true; tell(); });
+  };
+  if (ctx && buffers[name]) {
+    if (ctx.state === "running") viaEngine();
+    else {
+      // the phone put the sound engine to sleep (call, lock screen, another app): wake it, and if it won't
+      // wake within a moment, say the line through the plain player instead of staying silent
+      Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 200))]).catch(() => {}).then(() => {
+        if (id !== voiceId) return;
+        if (ctx.state === "running") viaEngine(); else viaPlayer();
+      });
+    }
+  } else viaPlayer();
+  return buffers[name]?.duration || els[name]?.duration || 2;
+}
+function stopVoice() {
+  voiceId++;
+  try { voiceNode?.stop(); } catch {} voiceNode = null;
+  if (voiceEl) { voiceEl.pause(); voiceEl = null; }
+}
+
+// ---------- the slap ----------
+// One smack per swing of the servo, timed to land when the arm does: the arm takes 360 ms to arrive and the smack
+// sits 120 ms into the sound, and each further slap follows 720 ms later (SWING_MS on the Pico, there and back).
+function slapSound(n) {
+  for (let i = 0; i < Math.min(n, 5); i++) {
+    const wait = 0.24 + i * 0.72;
+    if (ctx && ctx.state === "running" && buffers.slap) {
+      const s = ctx.createBufferSource(); s.buffer = buffers.slap; s.connect(out); s.start(ctx.currentTime + wait);
+    } else if (els.slap) {
+      setTimeout(() => { els.slap.currentTime = 0; els.slap.muted = false; els.slap.play().catch(() => {}); }, wait * 1000);
+    }
+  }
+}
+
+// ---------- lip sync ----------
+// Seconds between the phone "playing" a sound and it actually leaving the speaker (bigger on Android / Bluetooth).
+function audioLag() {
+  if (!ctx || !voiceNode) return 0;
+  try {
+    const s = ctx.getOutputTimestamp?.();
+    if (s && s.performanceTime > 0) {
+      const lag = ctx.currentTime - (s.contextTime + (performance.now() - s.performanceTime) / 1000);
+      if (lag > -0.03 && lag < 0.5) return Math.max(0, lag);
+    }
+  } catch {}
+  return Math.min(Math.max(ctx.outputLatency || ctx.baseLatency || 0, 0), 0.5);
+}
+// How far into the line the listener is at time `at` (performance.now clock). null = no voice playing.
+function voicePos(at) {
+  const ahead = (at - performance.now()) / 1000;
+  if (voiceNode && ctx) return ctx.currentTime - audioLag() - voiceT0 + ahead;
+  if (voiceEl) return voiceEl.currentTime + ahead;
+  return null;
+}
+// Keep a talk clip locked to the voice until the clip ends or another clip takes over.
+function follow(v, id) {
+  let jumped = false, lastClock = -1, lastMove = performance.now();
+  window.syncLog = [];                                  // drift per frame in ms, for checking from the console
+  const step = (now, meta) => {
+    if (id !== switchId || v.ended) { v.playbackRate = 1; return; }
+    const pos = voicePos(meta ? meta.expectedDisplayTime : performance.now());
+    if (pos === null) { v.playbackRate = 1; return; }
+    // if the sound isn't actually running (phone muted it, engine suspended) there is nothing to follow:
+    // let the clip play through once at normal speed instead of dragging it back to wait for sound that never comes
+    const clock = voiceEl ? voiceEl.currentTime : ctx.currentTime;
+    if (clock !== lastClock) { lastClock = clock; lastMove = performance.now(); }
+    const drift = (meta ? meta.mediaTime : v.currentTime) - pos;      // + = lips ahead of the sound
+    if (performance.now() - lastMove > 150 || (voiceEl ? voiceEl.paused : ctx.state !== "running")) {
+      v.playbackRate = 1;
+    } else if (drift < -0.35 && !jumped && pos < v.duration - 0.3) {
+      jumped = true; try { v.currentTime = pos + 0.08; } catch {}     // lips far behind: one jump forward (never back)
+    } else {
+      window.syncLog.push(Math.round(drift * 1000));
+      v.playbackRate = Math.abs(drift) < 0.025 ? 1 : Math.min(2, Math.max(0.5, 1 - drift * 2.5));
+    }
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(t => step(t));
+  };
+  step(performance.now());
+}
+
+// ---------- mum's behaviour ----------
+// The phone only ever shows mum and plays her voice. The slap itself (real or simulated) lives on the dashboard.
+let backTimer = null, endTimer = null, startTimer = null, talking = false, pending = null;
+const turn = {};
+
+function sayLine(name) {
+  const l = LINES[name], clip = "talk_" + name, v = vids[clip];
+  clearTimeout(backTimer); clearTimeout(endTimer); clearTimeout(startTimer);
+  stopVoice();
+  pending = null; talking = true;
+  const settle = () => {
+    talking = false;
+    if (pending) { showFace(pending); pending = null; return; }   // a mood arrived mid-line: go straight to it
+    showFace(l.face);
+    if (l.then) backTimer = setTimeout(() => showFace(l.then), l.after);
+  };
+  const voice = playVoice(name), lag = audioLag();
+  // the sound takes `lag` to leave the speaker, so her lips start that much later (less the ~60 ms a clip needs
+  // to get going), then follow() holds them on it
+  startTimer = setTimeout(() => showFace(clip, ok => {
+    if (ok) follow(v, switchId);
+    else showFace(l.face);                             // no talking clip: say it over her angry loop instead
+  }), Math.max(0, lag - 0.06) * 1000);
+  endTimer = setTimeout(settle, (Math.max(voice, v.duration || 0) + lag) * 1000 + 60);
+}
+
+function trigger(name) {
+  const e = EVENTS[name];
+  if (!e) return;
+  if (e.lines) {
+    const i = (turn[name] = ((turn[name] ?? -1) + 1) % e.lines.length);
+    sayLine(e.lines[i]);
+  } else {
+    if (talking) { pending = e.face; return; }           // never cut mum off mid-sentence
+    clearTimeout(backTimer);
+    showFace(e.face);
+  }
+}
+
+// ---------- link to the laptop (auto-reconnect) ----------
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  const dot = document.getElementById("status");
+  link = ws;
+  ws.onopen = () => { dot.classList.add("ok"); tell(); };
+  ws.onclose = () => { dot.classList.remove("ok"); setTimeout(connect, 1000); };
+  ws.onmessage = m => { try { const d = JSON.parse(m.data); trigger(d.event); if (d.slaps) slapSound(d.slaps); } catch {} };
+}
+
+// ---------- load everything into memory, then wait for the tap ----------
+const msg = document.getElementById("startmsg");
+let ready = false;
+(async () => {
+  const jobs = [...Object.keys(vids).map(n => ["v", n, `m/${n}.mp4`]), ...[...Object.keys(LINES), "slap"].map(n => ["a", n, `audio/${n}.mp3`])];
+  let done = 0;
+  await Promise.all(jobs.map(async ([kind, name, url]) => {
+    try {
+      const r = await fetch(url, { cache: "no-cache" });   // always ask the laptop if the file changed: no stale voices
+      if (!r.ok) throw new Error(r.status);
+      const data = await r.arrayBuffer();
+      if (kind === "v") {
+        const v = vids[name];
+        v.addEventListener("error", () => { if (!v.src.endsWith(url)) v.src = url; }, { once: true });   // blob refused → stream it
+        v.src = URL.createObjectURL(new Blob([data], { type: "video/mp4" }));
+      } else {
+        raw[name] = data;
+        els[name] = new Audio(URL.createObjectURL(new Blob([data.slice(0)], { type: "audio/mpeg" })));
+      }
+    } catch { if (kind === "v") vids[name].src = url; else els[name] = new Audio(url); }
+    msg.textContent = `Loading Mum… ${Math.round(++done / jobs.length * 100)}%`;
+  }));
+  ready = true;
+  msg.textContent = "Tap to wake up Mum";
+})();
+
+document.getElementById("start").addEventListener("click", async () => {
+  if (!ready) return;
+  // everything below must happen inside the tap itself (phones only unlock sound and video during a real tap)
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}   // iPhone: ignore the silent switch
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const gain = ctx.createGain(), limit = ctx.createDynamicsCompressor();
+    gain.gain.value = 1.5; gain.connect(limit); limit.connect(ctx.destination); out = gain;
+    ctx.resume();
+    const blip = ctx.createBufferSource(); blip.buffer = ctx.createBuffer(1, 1, 22050); blip.connect(ctx.destination); blip.start();
+    // Speakers (Bluetooth ones especially) and phones switch their amplifier off after a few seconds of silence and
+    // then swallow the start of the next sound - with lines this short, sometimes the whole line. A hiss far too
+    // quiet to hear keeps everything awake.
+    const hush = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), h = hush.getChannelData(0);
+    for (let i = 0; i < h.length; i++) h[i] = (Math.random() * 2 - 1) * 0.0003;
+    const awake = ctx.createBufferSource(); awake.buffer = hush; awake.loop = true; awake.connect(ctx.destination); awake.start();
+    ctx.onstatechange = tell;
+    for (const [n, data] of Object.entries(raw)) ctx.decodeAudioData(data, b => { buffers[n] = b; }, () => {});
+  } catch { ctx = null; }
+  for (const a of Object.values(els)) { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); }
+  for (const [n, v] of Object.entries(vids)) if (n !== "neutral") v.play().then(() => { if (shown !== n && wanted !== n) { v.pause(); v.currentTime = 0; } }).catch(() => {});
+  showFace("neutral");
+  document.getElementById("start").remove();
+  connect();
+  try { await navigator.wakeLock?.request("screen"); } catch {}
+  try { await document.documentElement.requestFullscreen?.(); } catch {}
+});
+// the sound engine can get suspended behind our back: keep nudging it awake, and keep the laptop informed
+setInterval(() => { if (ctx && ctx.state !== "running") ctx.resume().catch(() => {}); tell(); }, 2000);
+// any touch on mum re-unlocks sound, if the phone has decided it wants a real tap again
+for (const type of ["touchend", "click"]) document.addEventListener(type, () => {
+  if (!ctx) return;
+  if (ctx.state !== "running") ctx.resume().catch(() => {});
+  if (blocked) for (const a of Object.values(els)) { if (a.paused) { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); } }
+  blocked = false; tell();
+});
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible") return;
+  try { await navigator.wakeLock?.request("screen"); } catch {}
+  ctx?.resume().catch(() => {});
+  vids[shown]?.play().catch(() => {});
+});
+
+// Long-press = toggle test buttons (backup if the laptop link dies mid-demo)
+const test = document.getElementById("test");
+for (const name of Object.keys(EVENTS)) {
+  const b = document.createElement("button"); b.textContent = name; b.onclick = () => trigger(name); test.appendChild(b);
+}
+let press;
+document.addEventListener("touchstart", () => { press = setTimeout(() => document.body.classList.toggle("testing"), 800); });
+document.addEventListener("touchend", () => clearTimeout(press));
+// keyboard shortcuts when testing on a laptop browser
+const KEYS = { "1": "stupid", "2": "focus", "3": "lockin", "4": "notes", "5": "wakeup", "6": "writing", "7": "disappointed", "0": "ok" };
+document.addEventListener("keydown", e => KEYS[e.key] && trigger(KEYS[e.key]));
+</script>
+</body>
+</html>
