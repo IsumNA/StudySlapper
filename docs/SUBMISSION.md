@@ -2,7 +2,7 @@
 
 Ready to paste into the submission form. Sections follow the usual Devpost fields.
 
-**Tagline:** Keeps you and your lecture IN SYNC. By slapping you.
+**Tagline:** Keeps you and your lecture IN SYNC. Asian mum style 😎
 
 **Links:** Repo: https://github.com/IsumNA/StudySlapper · Meet mum: https://studyslapper.vercel.app
 

@@ -1,6 +1,6 @@
 # StudySlapper
 
-**Keeps you and your lecture IN SYNC. By slapping you.**
+**Keeps you and your lecture IN SYNC. Asian mum style 😎**
 
 How many times have you sat through a lecture on Panopto, then caught yourself rewinding for the tenth time
 because you keep zoning out? Our attention spans are fried.
